@@ -7,7 +7,6 @@ from models.user import User
 from sqlmodel import Session
 from tool.db import supabase
 from tool.encryption import encryptFile
-from tool.processDocuments import processDocument
 
 
 async def uploadController(file: UploadFile, user: User, session: Session):
@@ -32,5 +31,4 @@ async def uploadController(file: UploadFile, user: User, session: Session):
     session.add(doc)
     session.commit()
     session.refresh(doc)
-    processDocument(file)
     return res

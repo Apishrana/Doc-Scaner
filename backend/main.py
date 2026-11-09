@@ -4,15 +4,13 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, status
 from fastapi.responses import RedirectResponse
 from routes.authRouter import authRouter
-from routes.fileRouter import fileRouter
-from routes.userRouter import userRouter
+from routes.documentRouter import documentRouter
 from uvicorn import run
 
 app = FastAPI(openapi_url="/openapi.json" if os.environ.get("DEBUG") == "True" else "")
 
 app.include_router(authRouter)
-app.include_router(userRouter)
-app.include_router(fileRouter)
+app.include_router(documentRouter)
 
 
 @app.get("/")
