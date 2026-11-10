@@ -4,7 +4,7 @@ from fastapi.routing import APIRouter
 from models.auth import LoginModal, SignupModal
 from models.user import User
 from sqlmodel import Session
-from tool.db import getSession
+from utils.db import getSession
 
 authRouter = APIRouter(prefix="/auth", tags=["Auth"])
 

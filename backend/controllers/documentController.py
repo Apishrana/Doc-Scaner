@@ -4,9 +4,9 @@ from hashlib import sha256
 from fastapi import UploadFile
 from models.scans import Documents
 from models.user import User
-from sqlmodel import Session
-from tool.db import supabase
-from tool.encryption import encryptFile
+from sqlmodel import Session, select
+from utils.db import supabase
+from utils.encryption import encryptFile
 
 
 async def uploadController(file: UploadFile, user: User, session: Session):
@@ -32,3 +32,27 @@ async def uploadController(file: UploadFile, user: User, session: Session):
     session.commit()
     session.refresh(doc)
     return res
+
+
+async def listDocumentsController(user: User, session: Session):
+    return session.exec(select(Documents.id).where(Documents.user_id == user.id)).all()
+
+
+async def getDocumentsController(docId, user: User, session: Session):
+    return session.exec(
+        select(Documents).where(Documents.user_id == user.id and Documents.id == docId)
+    ).first()
+
+
+async def delDocumentsController(docId, user: User, session: Session):
+    doc = session.exec(
+        select(Documents).where(Documents.user_id == user.id and Documents.id == docId)
+    ).first()
+    res = supabase.storage.from_("scan files").remove(doc.storage_key)
+    session.delete(doc)
+    session.commit()
+    return res
+
+
+async def downloadDocumentsController(docId, user: User, session: Session):
+    pass
