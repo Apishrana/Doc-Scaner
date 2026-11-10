@@ -19,6 +19,7 @@ class ScanJobStatus(str, Enum):
     Running = "running"
     Done = "done"
     Failed = "failed"
+    Cancelled = "cancelled"
 
 
 class DocumentStatus(str, Enum):
@@ -52,6 +53,7 @@ class RedactionMode(str, Enum):
 
 
 class Scans(SQLModel, table=True):
+    __tablename__ = "scans"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
     user_id: UUID = Field(foreign_key="user.id")
     status: ScanStatus = ScanStatus.Pending
@@ -59,6 +61,7 @@ class Scans(SQLModel, table=True):
 
 
 class ScanResults(SQLModel, table=True):
+    __tablename__ = "scan_results"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
     scan_id: UUID = Field(unique=True, foreign_key="scans.id")
     pii_count: int = Field(
@@ -68,6 +71,7 @@ class ScanResults(SQLModel, table=True):
 
 
 class Documents(SQLModel, table=True):
+    __tablename__ = "documents"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
     user_id: UUID = Field(foreign_key="user.id")
     filename: str
@@ -89,6 +93,7 @@ class Documents(SQLModel, table=True):
 
 
 class PiiTypes(SQLModel, table=True):
+    __tablename__ = "pii_types"
     id: int | None = Field(primary_key=True, default=None)
     code: str = Field(unique=True)
     text: str
@@ -99,6 +104,7 @@ class PiiTypes(SQLModel, table=True):
 
 
 class ScanPolicies(SQLModel, table=True):
+    __tablename__ = "scan_policies"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
     user_id: UUID = Field(foreign_key="user.id")
     name: str = Field(sa_column_args=[CheckConstraint("(length(name)>0)")])
@@ -109,14 +115,16 @@ class ScanPolicies(SQLModel, table=True):
 
 
 class PolicyPiiTypes(SQLModel, table=True):
-    id: UUID = Field(foreign_key="scanpolicies.id", primary_key=True)
-    pii_type_id: int = Field(foreign_key="piitypes.id", primary_key=True)
+    __tablename__ = "policy_pii_types"
+    id: UUID = Field(foreign_key="scan_policies.id", primary_key=True)
+    pii_type_id: int = Field(foreign_key="pii_types.id", primary_key=True)
 
 
 class ScanJobs(SQLModel, table=True):
+    __tablename__ = "scan_jobs"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
     document_id: UUID = Field(foreign_key="documents.id")
-    policy_id: UUID | None = Field(foreign_key="scanpolicies.id")
+    policy_id: UUID | None = Field(default=None, foreign_key="scan_policies.id")
     status: ScanJobStatus = ScanJobStatus.Queued
     pii_count: int = Field(
         default=0, sa_column_args=[CheckConstraint("pii_count >= 0")]
@@ -124,12 +132,14 @@ class ScanJobs(SQLModel, table=True):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     error: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class Detections(SQLModel, table=True):
+    __tablename__ = "detections"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
-    scan_job_id: UUID = Field(foreign_key="scanjobs.id")
-    pii_type_id: int = Field(foreign_key="piitypes.id")
+    scan_job_id: UUID = Field(foreign_key="scan_jobs.id")
+    pii_type_id: int = Field(foreign_key="pii_types.id")
     page_no: int | None = Field(
         default=None, sa_column_args=[CheckConstraint("page_no >= 1")]
     )
@@ -144,18 +154,30 @@ class Detections(SQLModel, table=True):
 
 
 class Redactions(SQLModel, table=True):
+    __tablename__ = "redactions"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
-    scan_job_id: UUID = Field(foreign_key="scanjobs.id")
+    scan_job_id: UUID = Field(foreign_key="scan_jobs.id")
     mode: RedactionMode
     output_storage_key: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class AuditLogs(SQLModel, table=True):
+    __tablename__ = "audit_logs"
     id: UUID = Field(primary_key=True, default_factory=uuid4)
     user_id: UUID = Field(foreign_key="user.id")
     action: str | None = None
     entity: str | None = None
     entity_id: UUID | None = None
     ip: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class Notifications(SQLModel, table=True):
+    __tablename__ = "notifications"
+    id: UUID = Field(primary_key=True, default_factory=uuid4)
+    user_id: UUID = Field(foreign_key="user.id", index=True)
+    title: str
+    body: str
+    scan_job_id: UUID | None = Field(default=None, foreign_key="scan_jobs.id")
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

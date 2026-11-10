@@ -5,12 +5,14 @@ from fastapi import FastAPI, status
 from fastapi.responses import RedirectResponse
 from routes.authRouter import authRouter
 from routes.documentRouter import documentRouter
+from routes.apiRouter import apiRouter
 from uvicorn import run
 
 app = FastAPI(openapi_url="/openapi.json" if os.environ.get("DEBUG") == "True" else "")
 
 app.include_router(authRouter)
 app.include_router(documentRouter)
+app.include_router(apiRouter)
 
 
 @app.get("/")

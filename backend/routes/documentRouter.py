@@ -53,10 +53,10 @@ async def deleteDoc(
     return await delDocumentsController(docId, user, session)
 
 
-@documentRouter.get("/{docId}/original/download")
+@documentRouter.get("/{document_id}/original/download")
 async def downloadDoc(
-    docId: Annotated[str, Path()],
+    document_id: Annotated[str, Path()],
     user: User = Depends(getCurrentUser),  # noqa: B008
     session: Session = Depends(getSession),  # noqa: B008
 ):
-    return await downloadDocumentsController(docId, user, session)
+    return await downloadDocumentsController(document_id, user, session)

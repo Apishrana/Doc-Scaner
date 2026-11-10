@@ -26,6 +26,3 @@ def me(user: User = Depends(getCurrentUser)):  # noqa: B008
     return user
 
 
-@authRouter.patch("/me")
-def updateUsers(user: User = Depends(getCurrentUser)):  # noqa: B008
-    return user
