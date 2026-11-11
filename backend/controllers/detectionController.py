@@ -1,0 +1,101 @@
+from controllers.authController import getCurrentUser
+import re
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from models.scans import (
+    AuditLogs,
+    DetectionAction,
+    Detections,
+    Documents,
+    Notifications,
+    PiiTypes,
+    PolicyPiiTypes,
+    RedactionMode,
+    Redactions,
+    ScanJobs,
+    ScanJobStatus,
+    ScanPolicies,
+)
+from models.user import User
+from controllers.privacyScannerController import (
+    _ownedJob,
+)
+from models.apiModels import (
+    BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
+)
+
+from pydantic import Field as SchemaField
+from sqlmodel import Session, func, select
+from utils.db import getSession, supabase
+from utils.encryption import decryptFile
+
+from controllers.privacyScannerController import (
+    _ownedJob,
+)
+
+
+def listDetectionsController(
+    job_id: UUID,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    user: User = Depends(getCurrentUser),
+    session: Session = Depends(getSession),
+):
+    _ownedJob(job_id, user, session)
+    return session.exec(
+        select(Detections)
+        .where(Detections.scan_job_id == job_id)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+
+def bulkUpdateDetectionsController(
+    job_id: UUID,
+    payload: BulkDetectionUpdate,
+    user: User = Depends(getCurrentUser),
+    session: Session = Depends(getSession),
+):
+    _ownedJob(job_id, user, session)
+    items = session.exec(
+        select(Detections).where(
+            Detections.scan_job_id == job_id, Detections.id.in_(payload.detection_ids)
+        )
+    ).all()
+    if len(items) != len(set(payload.detection_ids)):
+        raise HTTPException(404, "One or more detections not found")
+    for item in items:
+        item.action = payload.action
+    session.add_all(items)
+    session.commit()
+    return {"updated_count": len(items)}
+
+def getDetectionController(
+    job_id: UUID,
+    detection_id: UUID,
+    user: User = Depends(getCurrentUser),
+    session: Session = Depends(getSession),
+):
+    _ownedJob(job_id, user, session)
+    item = session.exec(
+        select(Detections).where(
+            Detections.id == detection_id, Detections.scan_job_id == job_id
+        )
+    ).first()
+    if not item:
+        raise HTTPException(404, "Detection not found")
+    return item
+
+def updateDetectionController(
+    job_id: UUID,
+    detection_id: UUID,
+    payload: DetectionUpdate,
+    user: User = Depends(getCurrentUser),
+    session: Session = Depends(getSession),
+):
+    item = getDetectionController(job_id, detection_id, user, session)
+    item.action = payload.action
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
