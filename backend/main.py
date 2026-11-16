@@ -5,14 +5,32 @@ from fastapi import FastAPI, status
 from fastapi.responses import RedirectResponse
 from routes.authRouter import authRouter
 from routes.documentRouter import documentRouter
-from routes.apiRouter import apiRouter
+from routes.originalDocumentRouter import originalDocumentRouter
+from routes.scanJobRouter import scanJobRouter
+from routes.detectionRouter import detectionRouter
+from routes.redactionRouter import redactionRouter
+from routes.policyRouter import policyRouter
+from routes.piiTypeRouter import piiTypeRouter
+from routes.notificationRouter import notificationRouter
+from routes.dashboardRouter import dashboardRouter
+from routes.auditRouter import auditRouter
+from routes.healthRouter import healthRouter
 from uvicorn import run
 
 app = FastAPI(openapi_url="/openapi.json" if os.environ.get("DEBUG") == "True" else "")
 
 app.include_router(authRouter)
 app.include_router(documentRouter)
-app.include_router(apiRouter)
+app.include_router(originalDocumentRouter)
+app.include_router(scanJobRouter)
+app.include_router(detectionRouter)
+app.include_router(redactionRouter)
+app.include_router(policyRouter)
+app.include_router(piiTypeRouter)
+app.include_router(notificationRouter)
+app.include_router(dashboardRouter)
+app.include_router(auditRouter)
+app.include_router(healthRouter)
 
 
 @app.get("/")
