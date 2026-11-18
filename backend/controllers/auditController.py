@@ -29,6 +29,24 @@ from utils.encryption import decryptFile
 
 
 
+def writeAuditLog(
+    user: User,
+    action: str,
+    entity: str,
+    entityId: UUID | None,
+    session: Session,
+) -> AuditLogs:
+    """Add an audit entry to the caller's transaction."""
+    auditLog = AuditLogs(
+        user_id=user.id,
+        action=action,
+        entity=entity,
+        entity_id=entityId,
+    )
+    session.add(auditLog)
+    return auditLog
+
+
 def listAuditLogsController(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),

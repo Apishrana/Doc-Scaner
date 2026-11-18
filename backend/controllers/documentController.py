@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, UploadFile, status
 from fastapi.responses import Response
+from controllers.auditController import writeAuditLog
 from models.scans import Documents
 from models.user import User
 from sqlmodel import Session, select
@@ -32,6 +33,7 @@ async def uploadController(file: UploadFile, user: User, session: Session):
         storage_key=f"{user.id}/{fileName}/enc",
     )
     session.add(doc)
+    writeAuditLog(user, "document.uploaded", "document", doc.id, session)
     session.commit()
     session.refresh(doc)
     return res
@@ -51,6 +53,7 @@ async def delDocumentsController(docId, user: User, session: Session):
     if doc.storage_key:
         supabase.storage.from_("scan files").remove([doc.storage_key])
     session.delete(doc)
+    writeAuditLog(user, "document.deleted", "document", doc.id, session)
     session.commit()
     return {"deleted": True}
 
@@ -65,6 +68,8 @@ async def downloadDocumentsController(docId, user: User, session: Session):
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=404, detail="Original file not found") from exc
     safeName = re.sub(r"[^A-Za-z0-9._-]", "_", doc.filename or "document")
+    writeAuditLog(user, "document.original_downloaded", "document", doc.id, session)
+    session.commit()
     return Response(
         content=contents,
         media_type=doc.mime_type or "application/octet-stream",

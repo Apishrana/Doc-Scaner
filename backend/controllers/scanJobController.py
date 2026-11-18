@@ -20,8 +20,8 @@ from models.scans import (
 from models.user import User
 from controllers.privacyScannerController import (
     _ownedJob,
-    _writeAudit,
 )
+from controllers.auditController import writeAuditLog as _writeAudit
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -30,12 +30,6 @@ from pydantic import Field as SchemaField
 from sqlmodel import Session, func, select
 from utils.db import getSession, supabase
 from utils.encryption import decryptFile
-
-from controllers.privacyScannerController import (
-    _ownedJob,
-    _writeAudit,
-)
-
 
 def createScanController(
     document_id: UUID,

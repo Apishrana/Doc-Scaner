@@ -21,6 +21,7 @@ from models.user import User
 from controllers.privacyScannerController import (
     _ownedPolicy,
 )
+from controllers.auditController import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -53,6 +54,7 @@ def createPolicyController(
     )
     session.add(policy)
     session.flush()
+    writeAuditLog(user, "policy.created", "scan_policy", policy.id, session)
     session.add_all(
         [
             PolicyPiiTypes(id=policy.id, pii_type_id=typeId)
@@ -111,6 +113,7 @@ def updatePolicyController(
             ]
         )
     session.add(policy)
+    writeAuditLog(user, "policy.updated", "scan_policy", policy.id, session)
     session.commit()
     session.refresh(policy)
     return policy
@@ -126,5 +129,6 @@ def deletePolicyController(
     ).first():
         raise HTTPException(409, "Policy is used by a scan job")
     session.delete(policy)
+    writeAuditLog(user, "policy.deleted", "scan_policy", policy.id, session)
     session.commit()
     return Response(status_code=204)

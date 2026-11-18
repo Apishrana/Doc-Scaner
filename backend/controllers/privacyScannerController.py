@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException, Response
-from models.scans import AuditLogs, Documents, Redactions, ScanJobs, ScanPolicies
+from models.scans import Documents, Redactions, ScanJobs, ScanPolicies
 from models.user import User
 from sqlmodel import Session, select
 from utils.db import supabase
@@ -16,13 +16,6 @@ def _ownedJob(jobId: UUID, user: User, session: Session) -> ScanJobs:
     if not job:
         raise HTTPException(404, "Scan job not found")
     return job
-
-def _writeAudit(
-    user: User, action: str, entity: str, entityId: UUID | None, session: Session
-):
-    session.add(
-        AuditLogs(user_id=user.id, action=action, entity=entity, entity_id=entityId)
-    )
 
 def _storageContent(key: str) -> bytes:
     try:
