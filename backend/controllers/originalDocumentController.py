@@ -21,7 +21,6 @@ from models.user import User
 from controllers.privacyScannerController import (
     _storageContent,
 )
-from controllers.auditController import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -55,8 +54,6 @@ def previewOriginalController(
     except Exception as exc:
         raise HTTPException(404, "Original file not found") from exc
     name = re.sub(r"[^A-Za-z0-9._-]", "_", doc.filename or "document")
-    writeAuditLog(user, "document.original_previewed", "document", doc.id, session)
-    session.commit()
     return Response(
         body,
         media_type=doc.mime_type or "application/octet-stream",

@@ -18,7 +18,6 @@ from models.scans import (
     ScanPolicies,
 )
 from models.user import User
-from controllers.auditController import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -37,7 +36,6 @@ def registerDeviceTokenController(
 ):
     user.fcm_token = payload.token
     session.add(user)
-    writeAuditLog(user, "notification.device_token_registered", "user", user.id, session)
     session.commit()
     return Response(status_code=204)
 
@@ -46,7 +44,6 @@ def removeDeviceTokenController(
 ):
     user.fcm_token = None
     session.add(user)
-    writeAuditLog(user, "notification.device_token_removed", "user", user.id, session)
     session.commit()
     return Response(status_code=204)
 

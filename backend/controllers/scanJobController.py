@@ -21,7 +21,6 @@ from models.user import User
 from controllers.privacyScannerController import (
     _ownedJob,
 )
-from controllers.auditController import writeAuditLog as _writeAudit
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -61,7 +60,6 @@ def createScanController(
     )
     session.add(job)
     session.flush()
-    _writeAudit(user, "scan.queued", "scan_job", job.id, session)
     session.commit()
     session.refresh(job)
     return job
@@ -102,7 +100,6 @@ def retryScanController(
         None,
         None,
     )
-    _writeAudit(user, "scan.retried", "scan_job", job.id, session)
     session.add(job)
     session.commit()
     session.refresh(job)
@@ -117,7 +114,6 @@ def cancelScanController(
     if job.status != ScanJobStatus.Queued:
         raise HTTPException(409, "Only queued scans can be cancelled")
     job.status = ScanJobStatus.Cancelled
-    _writeAudit(user, "scan.cancelled", "scan_job", job.id, session)
     session.add(job)
     session.commit()
     session.refresh(job)

@@ -21,7 +21,6 @@ from models.user import User
 from controllers.privacyScannerController import (
     _ownedJob,
 )
-from controllers.auditController import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -67,7 +66,6 @@ def bulkUpdateDetectionsController(
         raise HTTPException(404, "One or more detections not found")
     for item in items:
         item.action = payload.action
-        writeAuditLog(user, "detection.action_updated", "detection", item.id, session)
     session.add_all(items)
     session.commit()
     return {"updated_count": len(items)}
@@ -97,7 +95,6 @@ def updateDetectionController(
 ):
     item = getDetectionController(job_id, detection_id, user, session)
     item.action = payload.action
-    writeAuditLog(user, "detection.action_updated", "detection", item.id, session)
     session.add(item)
     session.commit()
     session.refresh(item)

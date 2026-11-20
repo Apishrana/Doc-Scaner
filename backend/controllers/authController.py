@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from controllers.auditLogWriter import writeAuditLog
 from jose import JWTError, jwt
 from models.auth import LoginModal, SignupModal, TokenData
 from models.user import User
@@ -91,8 +92,27 @@ async def getCurrentUser(
     return user
 
 
-def loginController(userInput: LoginModal, session):
+def loginController(userInput: LoginModal, session, ip: str | None = None):
     user = authenticateUser(userInput.Email, userInput.Password, session)
+    if not user:
+        knownUser = getUserFromEmail(userInput.Email, session)
+        if knownUser:
+            writeAuditLog(
+                knownUser,
+                "auth.login_failed",
+                "user",
+                knownUser.id,
+                session,
+                ip,
+            )
+            session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    writeAuditLog(user, "auth.login_succeeded", "user", user.id, session, ip)
+    session.commit()
     accessTokenExpire = timedelta(minutes=TOKEN_EXPIRATION_TIME_MINUTS)
     accessToken = createAccessToken(
         data={"sub": str(user.id)}, expiresDelta=accessTokenExpire
@@ -100,13 +120,15 @@ def loginController(userInput: LoginModal, session):
     return {"access_token": accessToken, "token_type": "bearer"}
 
 
-def signupController(userInput: SignupModal, session):
+def signupController(userInput: SignupModal, session, ip: str | None = None):
     user = User(
         user_name=userInput.Name,
         email=userInput.Email,
         password_hash=hashPass(userInput.Password),
     )
     session.add(user)
+    session.flush()
+    writeAuditLog(user, "auth.signup_succeeded", "user", user.id, session, ip)
     session.commit()
     session.refresh(user)
     return user
