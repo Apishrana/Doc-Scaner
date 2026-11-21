@@ -133,6 +133,12 @@ class ScanJobs(SQLModel, table=True):
     finished_at: datetime | None = None
     error: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    attempt_count: int = Field(default=0, sa_column_args=[CheckConstraint("attempt_count >= 0")])
+    worker_id: str | None = None
+    heartbeat_at: datetime | None = None
+    task_type: str = "scan"
+    source_scan_job_id: UUID | None = Field(default=None, foreign_key="scan_jobs.id")
+    redaction_id: UUID | None = Field(default=None, foreign_key="redactions.id")
 
 
 class Detections(SQLModel, table=True):

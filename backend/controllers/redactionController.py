@@ -32,22 +32,31 @@ from sqlmodel import Session, func, select
 from utils.db import getSession, supabase
 from utils.encryption import decryptFile
 
-from controllers.privacyScannerController import (
-    _ownedJob,
-    _ownedRedaction,
-    _redactedFile,
-)
-
-
 def createRedactionController(
     job_id: UUID,
     payload: RedactionRequest,
     user: User = Depends(getCurrentUser),
     session: Session = Depends(getSession),
 ):
-    _ownedJob(job_id, user, session)
-    # Rendering requires a worker processor, which is not present in this repository.
-    raise HTTPException(501, "Redaction processing is not configured")
+    sourceJob = _ownedJob(job_id, user, session)
+    if sourceJob.status != ScanJobStatus.Done:
+        raise HTTPException(409, "Redaction requires a completed scan")
+
+    redaction = Redactions(scan_job_id=sourceJob.id, mode=payload.mode)
+    session.add(redaction)
+    session.flush()
+    redactionJob = ScanJobs(
+        document_id=sourceJob.document_id,
+        policy_id=sourceJob.policy_id,
+        task_type="redaction",
+        source_scan_job_id=sourceJob.id,
+        redaction_id=redaction.id,
+    )
+    session.add(redactionJob)
+    session.commit()
+    session.refresh(redaction)
+    session.refresh(redactionJob)
+    return {"redaction": redaction, "job": redactionJob}
 
 def listRedactionsController(
     job_id: UUID,

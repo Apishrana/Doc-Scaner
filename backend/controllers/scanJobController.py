@@ -100,6 +100,9 @@ def retryScanController(
         None,
         None,
     )
+    job.attempt_count = 0
+    job.worker_id = None
+    job.heartbeat_at = None
     session.add(job)
     session.commit()
     session.refresh(job)

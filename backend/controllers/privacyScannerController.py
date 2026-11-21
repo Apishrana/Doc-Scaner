@@ -5,6 +5,7 @@ from models.scans import Documents, Redactions, ScanJobs, ScanPolicies
 from models.user import User
 from sqlmodel import Session, select
 from utils.db import supabase
+from utils.encryption import decryptFile
 
 
 def _ownedJob(jobId: UUID, user: User, session: Session) -> ScanJobs:
@@ -38,7 +39,10 @@ def _redactedFile(redactionId: UUID, user: User, session: Session, disposition: 
     item = _ownedRedaction(redactionId, user, session)
     if not item.output_storage_key:
         raise HTTPException(404, "Sanitized file is not available")
-    data = _storageContent(item.output_storage_key)
+    try:
+        data = decryptFile(_storageContent(item.output_storage_key))
+    except Exception as exc:
+        raise HTTPException(404, "Sanitized file is unavailable") from exc
     return Response(
         data,
         media_type="application/octet-stream",

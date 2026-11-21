@@ -10,7 +10,10 @@ load_dotenv()
 
 
 engine = create_engine(os.environ.get("DATABASE_URL"))
-SQLModel.metadata.create_all(engine)
+# The worker relies on the checked-in migration and must never create or alter
+# production tables implicitly. Preserve the existing API startup behavior.
+if os.environ.get("SCAN_WORKER_PROCESS") != "1":
+    SQLModel.metadata.create_all(engine)
 
 
 def getSession():

@@ -18,9 +18,16 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "python-jose[cryptography]>=3.5.0",
     "python-multipart>=0.0.32",
+    "Pillow>=11.0.0",
+    "pymupdf>=1.25.0",
+    "pytesseract>=0.3.13",
+    "spacy>=3.8.9",
     "sqlmodel>=0.0.50",
     "supabase>=2.33.0",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8.3"]
 
 [project.scripts]
 backend = "backend:main"

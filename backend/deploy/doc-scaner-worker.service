@@ -1,0 +1,24 @@
+[Unit]
+Description=Doc-Scaner Privacy Scanner Background Worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=docscaner
+Group=docscaner
+WorkingDirectory=/opt/doc-scaner/backend
+EnvironmentFile=/etc/doc-scaner/worker.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/doc-scaner/backend/.venv/bin/python -m app.worker.scan_worker
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/tmp/doc-scaner
+
+[Install]
+WantedBy=multi-user.target
