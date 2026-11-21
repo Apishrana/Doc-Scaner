@@ -16,6 +16,8 @@ class JsonLogFormatter(logging.Formatter):
         "job_status",
         "failed_count",
         "recovered_count",
+        "database_code",
+        "database_message",
     )
 
     def format(self, record: logging.LogRecord) -> str:

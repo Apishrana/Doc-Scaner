@@ -344,3 +344,18 @@ def testJsonLogsContainNoExceptionMessageByDefault():
     formatted = JsonLogFormatter().format(record)
     assert '"message":"job failed"' in formatted
     assert "document" not in formatted
+
+
+def testPollingDatabaseDiagnosticContainsDriverMessageOnly():
+    from sqlalchemy.exc import ProgrammingError
+    from app.worker.worker_service import _databaseErrorFields
+
+    error = ProgrammingError(
+        "SELECT secret_value FROM scan_jobs",
+        {"secret_value": "must-not-be-logged"},
+        Exception('column "attempt_count" does not exist'),
+    )
+    fields = _databaseErrorFields(error)
+    assert fields["database_message"] == 'column "attempt_count" does not exist'
+    assert "secret_value" not in str(fields)
+    assert "must-not-be-logged" not in str(fields)

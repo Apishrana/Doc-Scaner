@@ -13,6 +13,23 @@ from app.worker.job_processor import JobProcessor
 from app.worker.job_queue import JobQueue
 
 
+def _databaseErrorFields(error: SQLAlchemyError) -> dict[str, str]:
+    """Return a short driver diagnostic without SQL, bound values, or credentials."""
+    originalError = getattr(error, "orig", None)
+    if originalError is None:
+        return {}
+    fields = {}
+    databaseCode = getattr(originalError, "sqlstate", None) or getattr(
+        originalError, "pgcode", None
+    )
+    if databaseCode:
+        fields["database_code"] = str(databaseCode)[:32]
+    message = str(originalError).splitlines()[0].strip()
+    if message:
+        fields["database_message"] = message[:300]
+    return fields
+
+
 class WorkerService:
     def __init__(
         self,
@@ -51,9 +68,19 @@ class WorkerService:
                         self._processClaimedJob(job, stopEvent)
                         processedCount += 1
                 except Exception as error:
+                    diagnosticFields = (
+                        _databaseErrorFields(error)
+                        if isinstance(error, SQLAlchemyError)
+                        else {}
+                    )
                     self.logger.error(
                         "worker polling cycle failed",
-                        extra={"worker_id": self.workerId, "stage": "poll", "error_type": type(error).__name__},
+                        extra={
+                            "worker_id": self.workerId,
+                            "stage": "poll",
+                            "error_type": type(error).__name__,
+                            **diagnosticFields,
+                        },
                     )
                 stopEvent.wait(self.settings.pollInterval)
         finally:
