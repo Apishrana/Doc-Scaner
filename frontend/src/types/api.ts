@@ -2,7 +2,14 @@ export type PIICategory = 'gov_id' | 'financial' | 'names' | 'contact';
 export type PIIAction = 'redact' | 'ignore' | 'pending';
 export type RedactionTechnique = 'blackout' | 'masking' | 'synthetic';
 export type RedactionMode = 'blackout' | 'mask' | 'remove';
-export type DocumentStatus = 'uploaded' | 'scanning' | 'flagged' | 'sanitized' | 'failed';
+export type DocumentStatus =
+  | 'uploaded'
+  | 'scanning'
+  | 'scanned'
+  | 'redacted'
+  | 'flagged'
+  | 'sanitized'
+  | 'failed';
 export type ScanJobStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
 
 export interface AuthUser {
