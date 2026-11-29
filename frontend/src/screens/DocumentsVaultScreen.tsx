@@ -178,7 +178,7 @@ export const DocumentsVaultScreen: React.FC<DocumentsVaultScreenProps> = ({
                   <Text style={styles.pageBtnText}>Next</Text>
                 </TouchableOpacity>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

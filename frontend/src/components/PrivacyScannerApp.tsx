@@ -64,7 +64,7 @@ const EMPTY_STATS: DashboardStats = {
   completed_scans: 0,
   pii_detected: 0,
   protected_sanitized: 0,
-  avg_accuracy: 99.8,
+  avg_accuracy: 0,
 };
 
 export default function App() {

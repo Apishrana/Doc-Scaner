@@ -1,6 +1,6 @@
 export type PIICategory = 'gov_id' | 'financial' | 'names' | 'contact';
 export type PIIAction = 'redact' | 'ignore' | 'pending';
-export type RedactionTechnique = 'blackout' | 'masking' | 'synthetic';
+export type RedactionTechnique = 'blackout' | 'masking' | 'remove';
 export type RedactionMode = 'blackout' | 'mask' | 'remove';
 export type DocumentStatus =
   | 'uploaded'
@@ -70,14 +70,8 @@ export interface ScanJob {
 }
 
 export interface RedactionConfig {
-  technique: RedactionTechnique;
-  mode?: RedactionMode;
-  redact_confirmed: boolean;
-  strip_metadata: boolean;
-  flatten_layers: boolean;
-  retain_ocr_search: boolean;
-  output_file_name: string;
-  compliance_watermark: boolean;
+  mode: RedactionMode;
+  technique?: RedactionTechnique;
 }
 
 export interface RedactionOutput {

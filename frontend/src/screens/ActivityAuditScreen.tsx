@@ -78,7 +78,7 @@ export const ActivityAuditScreen: React.FC = () => {
               <Text style={styles.pageText}>Next</Text>
             </TouchableOpacity>
           </View>
-        ) : null
+        ) : undefined
       }
     />
   );

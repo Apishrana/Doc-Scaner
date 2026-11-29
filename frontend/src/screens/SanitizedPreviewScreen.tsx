@@ -66,6 +66,7 @@ export const SanitizedPreviewScreen: React.FC<SanitizedPreviewScreenProps> = ({
   };
 
   const handleCopySha = async () => {
+    if (!redaction.sha256) return;
     await Clipboard.setStringAsync(redaction.sha256);
     Alert.alert('Copied', 'SHA-256 hash copied to clipboard.');
   };
@@ -110,14 +111,18 @@ export const SanitizedPreviewScreen: React.FC<SanitizedPreviewScreenProps> = ({
       <View style={styles.card}>
         <View style={styles.receiptRow}>
           <Text style={styles.sectionTitle}>Receipt {receiptId}</Text>
-          <TouchableOpacity onPress={() => void handleCopySha()}>
-            <Text style={styles.copyLink}>Copy SHA-256</Text>
-          </TouchableOpacity>
+          {redaction.sha256 ? (
+            <TouchableOpacity onPress={() => void handleCopySha()}>
+              <Text style={styles.copyLink}>Copy SHA-256</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
         <Text style={styles.meta}>Output: {fileName}</Text>
-        <Text style={styles.sha} numberOfLines={2}>
-          {redaction.sha256}
-        </Text>
+        {redaction.sha256 ? (
+          <Text style={styles.sha} numberOfLines={2}>{redaction.sha256}</Text>
+        ) : (
+          <Text style={styles.meta}>The server did not provide an output hash.</Text>
+        )}
       </View>
 
       <TouchableOpacity

@@ -85,9 +85,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </View>
         <View style={styles.statCard}>
           <Text style={[styles.statValue, { color: Colors.primary }]}>
-            {stats.avg_accuracy}%
+            {stats.completed_scans}
           </Text>
-          <Text style={styles.statLabel}>Accuracy</Text>
+          <Text style={styles.statLabel}>Scans Completed</Text>
         </View>
       </View>
 

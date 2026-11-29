@@ -201,7 +201,8 @@ function normalizeDocument(raw: Record<string, unknown>): DocumentItem {
   const fileName = getString(raw, 'filename', 'file_name', 'fileName') || 'Document';
   const mimeType = getString(raw, 'mime_type', 'mimeType') || 'application/octet-stream';
   const sizeBytes = Number(raw.size_bytes ?? raw.file_size_bytes ?? 0);
-  const rawStatus = getString(raw, 'status').toLowerCase();
+  const sourceStatus = getString(raw, 'status').toLowerCase();
+  const rawStatus = sourceStatus === 'redacted' ? 'sanitized' : sourceStatus;
   return {
     id: getString(raw, 'id'),
     file_name: fileName,
@@ -319,6 +320,20 @@ async function listRawDocuments(): Promise<Record<string, unknown>[]> {
 
 export async function listDocuments(params?: { page?: number; limit?: number; status?: string; search?: string }) {
   let items = (await listRawDocuments()).map(normalizeDocument);
+  const jobs = await listScanJobs(100).catch(() => ({ items: [] as ScanJob[] }));
+  const latestJobs = new Map<string, ScanJob>();
+  for (const job of jobs.items) {
+    if (job.document_id && !latestJobs.has(job.document_id)) latestJobs.set(job.document_id, job);
+  }
+  items = items.map((item) => {
+    const job = latestJobs.get(item.id);
+    if (item.status === 'sanitized') return item;
+    if (job?.status === 'processing' || job?.status === 'queued') item.status = 'scanning';
+    else if (job?.status === 'completed') {
+      item.status = (job.detections_count ?? 0) > 0 ? 'flagged' : 'scanned';
+    }
+    return item;
+  });
   const statusFilter = params?.status?.toLowerCase();
   const search = params?.search?.trim().toLowerCase();
   if (statusFilter && statusFilter !== 'all') items = items.filter((item) => item.status === statusFilter);
@@ -334,7 +349,7 @@ export async function getDocumentDetails(documentId: string) {
   const document = normalizeDocument(await apiRequest<Record<string, unknown>>(`/documents/${documentId}`));
   const [jobsResponse, auditResponse] = await Promise.all([
     listScanJobs(100),
-    listAuditLogs(1, 100),
+    listAuditLogs(1, 100).catch(() => ({ items: [] as AuditLogRecord[], total: 0, page: 1, total_pages: 1 })),
   ]);
   const latestJob = jobsResponse.items.find((job) => job.document_id === documentId) ?? null;
   const [detections, redactions] = latestJob
@@ -405,7 +420,7 @@ export async function bulkUpdateDetections(jobId: string, action: PIIAction, det
 
 export async function generateSanitizedDocument(jobId: string, config: RedactionConfig): Promise<RedactionOutput> {
   const response = await apiRequest<Record<string, unknown>>(`/scan-jobs/${jobId}/redactions`, {
-    method: 'POST', body: JSON.stringify({ mode: config.mode ?? (config.technique === 'masking' ? 'mask' : 'blackout') }),
+    method: 'POST', body: JSON.stringify({ mode: config.mode }),
   });
   const rawRedaction = isRecord(response.redaction) ? response.redaction : response;
   const redactionId = getString(rawRedaction, 'id');
@@ -422,7 +437,11 @@ export async function generateSanitizedDocument(jobId: string, config: Redaction
 
 export async function listRedactions(jobId: string): Promise<{ items: RedactionOutput[] }> {
   const raw = await apiRequest<unknown>(`/scan-jobs/${jobId}/redactions`);
-  return { items: asRecords(raw).map((record) => normalizeRedaction(record)) };
+  return {
+    items: asRecords(raw)
+      .filter((record) => Boolean(record.output_storage_key))
+      .map((record) => normalizeRedaction(record)),
+  };
 }
 
 export async function getRedactionDetails(redactionId: string): Promise<{ redaction: RedactionOutput }> {
@@ -514,7 +533,16 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 export async function getRecentScans(limit = 10): Promise<DocumentItem[]> {
   const jobs = asRecords(await apiRequest<unknown>(`/dashboard/recent-scans?limit=${limit}`)).map(normalizeJob);
   const documentIds = [...new Set(jobs.map((job) => job.document_id).filter(Boolean))];
-  const documents = await Promise.all(documentIds.map(async (id) => normalizeDocument(await apiRequest<Record<string, unknown>>(`/documents/${id}`))));
+  const documents = await Promise.all(documentIds.map(async (id) => {
+    const document = normalizeDocument(await apiRequest<Record<string, unknown>>(`/documents/${id}`));
+    const latestJob = jobs.find((job) => job.document_id === id);
+    if (document.status !== 'sanitized' && latestJob?.status === 'completed') {
+      document.status = (latestJob.detections_count ?? 0) > 0 ? 'flagged' : 'scanned';
+    } else if (latestJob?.status === 'queued' || latestJob?.status === 'processing') {
+      document.status = 'scanning';
+    }
+    return document;
+  }));
   return documents;
 }
 

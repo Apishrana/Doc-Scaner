@@ -49,7 +49,7 @@ export const DocumentDetailsScreen: React.FC<DocumentDetailsScreenProps> = ({
 
   const fileName = doc.file_name || doc.fileName || 'Document';
   const sizeLabel = doc.file_size_label || doc.fileSizeLabel || '';
-  const pageCount = doc.page_count || doc.pageCount || 1;
+  const fileKind = (doc.file_type || doc.fileType || 'document').toUpperCase();
   const isSanitized = doc.status === 'sanitized' || Boolean(latestRedaction);
 
   const govCount = detections.filter((d) => d.category === 'gov_id').length;
@@ -143,9 +143,7 @@ export const DocumentDetailsScreen: React.FC<DocumentDetailsScreenProps> = ({
       <View style={styles.card}>
         <Text style={styles.fileName}>{fileName}</Text>
         <Text style={styles.meta}>
-          {sizeLabel ? `${sizeLabel} · ` : ''}
-          {pageCount} {pageCount === 1 ? 'Page' : 'Pages'} ·{' '}
-          {doc.department || 'Compliance'}
+          {fileKind} · {sizeLabel || 'Size unavailable'} · {doc.department || 'Private workspace'}
         </Text>
       </View>
 

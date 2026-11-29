@@ -45,7 +45,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({
   const pickFile = async () => {
     setError(null);
     const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*', 'text/*'],
+      type: ['application/pdf', 'image/png', 'image/jpeg'],
       copyToCacheDirectory: true,
     });
     if (!result.canceled && result.assets[0]) {
@@ -160,10 +160,10 @@ export const ScanModal: React.FC<ScanModalProps> = ({
               color={Colors.primary}
             />
             <Text style={styles.dropTitle}>
-              {selectedFile ? selectedFile.name : 'Select PDF, Image, or Text File'}
+              {selectedFile ? selectedFile.name : 'Select a PDF, PNG, or JPEG'}
             </Text>
             <Text style={styles.dropSub}>
-              Uses multipart/form-data upload to your /documents/ endpoint
+              PDF, PNG, and JPEG files are supported for private scanning.
             </Text>
           </TouchableOpacity>
 
