@@ -48,6 +48,7 @@ export interface PIIDetection {
 
 export interface ScanJob {
   id: string;
+  task_type?: 'scan' | 'redaction';
   document_id?: string;
   documentId?: string;
   policy_id?: string;

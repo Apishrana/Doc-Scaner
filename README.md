@@ -1,56 +1,36 @@
-# Welcome to your Expo app 👋
+# Privacy Scanner
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Privacy Scanner is a document privacy app built with Expo React Native and a
+FastAPI backend. It supports account access, private document uploads, scan
+reviews, policy selection, audit history, and sanitized file downloads.
 
-## Get started
+## Start the mobile app
 
-1. Install dependencies
+1. Install Node.js and the frontend dependencies:
 
    ```bash
+   cd frontend
    npm install
+   cp .env.example .env
    ```
 
-2. Start the app
+2. Set `EXPO_PUBLIC_BACKEND_URL` in `frontend/.env` to the reachable FastAPI
+   address. Use the computer's LAN address when testing on a physical phone;
+   `localhost` on the phone points back to the phone itself.
+3. Start Expo:
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+Use the Expo terminal shortcuts to open an iOS simulator, Android emulator, or
+Expo Go. JWTs are kept in SecureStore on mobile and sent as Bearer tokens to the
+existing API.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Backend and worker
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The FastAPI service lives in `backend/`. The separate document-processing
+worker runs from that directory with `python -m app.worker.scan_worker` after
+its database migration and local OCR dependencies are configured. See
+[`backend/WORKER.md`](backend/WORKER.md) for environment, migration, and VPS
+service setup.

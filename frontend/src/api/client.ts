@@ -149,6 +149,7 @@ function normalizeJob(raw: Record<string, unknown>): ScanJob {
   const status = rawStatus === 'running' ? 'processing' : rawStatus === 'done' ? 'completed' : rawStatus;
   return {
     id: getString(raw, 'id'),
+    task_type: (getString(raw, 'task_type') || 'scan') as ScanJob['task_type'],
     document_id: getString(raw, 'document_id', 'documentId'),
     policy_id: getString(raw, 'policy_id', 'policyId'),
     status: (status || 'queued') as ScanJob['status'],
@@ -351,7 +352,8 @@ export async function getDocumentDetails(documentId: string) {
     listScanJobs(100),
     listAuditLogs(1, 100).catch(() => ({ items: [] as AuditLogRecord[], total: 0, page: 1, total_pages: 1 })),
   ]);
-  const latestJob = jobsResponse.items.find((job) => job.document_id === documentId) ?? null;
+  const documentJobs = jobsResponse.items.filter((job) => job.document_id === documentId);
+  const latestJob = documentJobs.find((job) => job.task_type !== 'redaction') ?? null;
   const [detections, redactions] = latestJob
     ? await Promise.all([listDetections(latestJob.id), listRedactions(latestJob.id)])
     : [{ items: [] as PIIDetection[] }, { items: [] as RedactionOutput[] }];
