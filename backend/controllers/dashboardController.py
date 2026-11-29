@@ -8,6 +8,7 @@ from models.scans import (
     DetectionAction,
     Detections,
     Documents,
+    DocumentStatus,
     Notifications,
     PiiTypes,
     PolicyPiiTypes,
@@ -52,11 +53,20 @@ def dashboardStatsController(
         .join(Documents, ScanJobs.document_id == Documents.id)
         .where(Documents.user_id == user.id)
     ).one()
+    sanitized = session.exec(
+        select(func.count())
+        .select_from(Documents)
+        .where(
+            Documents.user_id == user.id,
+            Documents.status == DocumentStatus.Redacted,
+        )
+    ).one()
     return {
         "documents_count": docs,
         "scans_count": jobs,
         "completed_scans_count": done,
         "pii_detections_count": detections,
+        "protected_sanitized_count": sanitized,
     }
 
 def recentScansController(

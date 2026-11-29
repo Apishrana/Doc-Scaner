@@ -16,7 +16,7 @@ async def uploadController(file: UploadFile, user: User, session: Session):
     fileContent = encryptFile(await file.read())
     sha = sha256(fileContent).hexdigest()
     fileName = re.sub(r"[^a-zA-Z0-9._-]", "_", file.filename)
-    res = supabase.storage.from_("scan files").upload(
+    supabase.storage.from_("scan files").upload(
         path=f"{user.id}/{fileName}/enc",
         file=fileContent,
         file_options={
@@ -34,11 +34,15 @@ async def uploadController(file: UploadFile, user: User, session: Session):
     session.add(doc)
     session.commit()
     session.refresh(doc)
-    return res
+    return {"document": doc.model_dump(exclude={"user_id", "storage_key"})}
 
 
 async def listDocumentsController(user: User, session: Session):
-    return session.exec(select(Documents.id).where(Documents.user_id == user.id)).all()
+    return session.exec(
+        select(Documents)
+        .where(Documents.user_id == user.id)
+        .order_by(Documents.updated_at.desc())
+    ).all()
 
 
 async def getDocumentsController(docId, user: User, session: Session):

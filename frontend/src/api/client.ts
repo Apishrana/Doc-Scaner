@@ -506,7 +506,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     total_documents: Number(raw.documents_count ?? 0),
     completed_scans: Number(raw.completed_scans_count ?? 0),
     pii_detected: Number(raw.pii_detections_count ?? 0),
-    protected_sanitized: 0,
+    protected_sanitized: Number(raw.protected_sanitized_count ?? 0),
     avg_accuracy: 0,
   };
 }
