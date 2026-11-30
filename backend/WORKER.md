@@ -11,12 +11,12 @@ public worker endpoint, Redis service, or Celery broker is involved.
    tables, adds lease/retry metadata, and adds the redaction job fields. The
    worker deliberately skips the shared API helper's automatic `create_all`
    behavior; it does not apply migrations itself.
-2. Install the backend's locked Python dependencies and the system Tesseract
+2. Install the backend's locked Python dependencies with the worker extra and the system Tesseract
    executable. Install the matching local spaCy model for NER:
 
    ```bash
    cd /opt/doc-scaner/backend
-   uv sync
+   uv sync --extra worker
    python -m spacy download en_core_web_sm
    ```
 
@@ -106,7 +106,7 @@ sudo systemctl enable doc-scaner-worker
 Run the credential-free component tests from the backend directory:
 
 ```bash
-uv run --group dev pytest
+uv run --extra worker --group dev pytest
 ```
 
 Tests use local PDFs/images and fakes; they do not connect to production
