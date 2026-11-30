@@ -25,7 +25,9 @@ reviews, policy selection, audit history, and sanitized file downloads.
 
 Use the Expo terminal shortcuts to open an iOS simulator, Android emulator, or
 Expo Go. JWTs are kept in SecureStore on mobile and sent as Bearer tokens to the
-existing API.
+existing API. For Expo web, the API allows local origins on port `8081` by
+default. Set the backend's `CORS_ORIGINS` variable to a comma-separated list of
+the exact browser origins when hosting the web app or using a different port.
 
 ## Backend and worker
 
