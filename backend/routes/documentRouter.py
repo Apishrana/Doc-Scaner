@@ -8,7 +8,7 @@ from controllers.documentController import (
     listDocumentsController,
     uploadController,
 )
-from fastapi import Depends, UploadFile
+from fastapi import Depends, File, UploadFile
 from fastapi.params import Path
 from fastapi.routing import APIRouter
 from models.user import User
@@ -20,7 +20,7 @@ documentRouter = APIRouter(prefix="/documents", tags=["Documents"])
 
 @documentRouter.post("/")
 async def upload(
-    file: UploadFile,
+    file: UploadFile = File(...),
     user: User = Depends(getCurrentUser),  # noqa: B008
     session: Session = Depends(getSession),  # noqa: B008
 ):

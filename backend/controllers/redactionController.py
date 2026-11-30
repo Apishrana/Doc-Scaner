@@ -23,6 +23,7 @@ from controllers.privacyScannerController import (
     _ownedRedaction,
     _redactedFile,
 )
+from controllers.auditLogWriter import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -53,6 +54,7 @@ def createRedactionController(
         redaction_id=redaction.id,
     )
     session.add(redactionJob)
+    writeAuditLog(user, "redaction.queued", "document", sourceJob.document_id, session)
     session.commit()
     session.refresh(redaction)
     session.refresh(redactionJob)

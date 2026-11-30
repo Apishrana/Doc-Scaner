@@ -102,8 +102,20 @@ async function apiRequest<T>(
   }
   if (!response.ok) {
     const errorObject = isRecord(payload) ? payload : {};
-    const detail = typeof errorObject.detail === 'string' ? errorObject.detail : '';
-    throw new Error(detail || `Request failed (${response.status}).`);
+    const rawDetail = errorObject.detail;
+    const detail = typeof rawDetail === 'string'
+      ? rawDetail
+      : Array.isArray(rawDetail)
+        ? rawDetail.map((issue) => {
+            if (!isRecord(issue)) return '';
+            const location = Array.isArray(issue.loc)
+              ? issue.loc.filter((part) => typeof part === 'string' && part !== 'body').join('.')
+              : '';
+            const message = typeof issue.msg === 'string' ? issue.msg : 'Invalid value';
+            return location ? `${location}: ${message}` : message;
+          }).filter(Boolean).join('; ')
+        : '';
+    throw new Error(detail || `Request failed (${response.status}) at ${path}.`);
   }
   return payload as T;
 }
@@ -298,7 +310,14 @@ export async function getMe(): Promise<AuthUser> {
 
 export async function uploadDocumentMultipart(file: { uri: string; name: string; mimeType: string }): Promise<DocumentItem> {
   const form = new FormData();
-  form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+  if (Platform.OS === 'web') {
+    const fileResponse = await fetch(file.uri);
+    if (!fileResponse.ok) throw new Error('Could not read the selected document. Please choose it again.');
+    const browserFile = await fileResponse.blob();
+    form.append('file', browserFile, file.name);
+  } else {
+    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+  }
   const raw = await apiRequest<unknown>('/documents/', { method: 'POST', body: form });
   const record = isRecord(raw) && isRecord(raw.document) ? raw.document : raw;
   if (!isRecord(record) || !getString(record, 'id')) {

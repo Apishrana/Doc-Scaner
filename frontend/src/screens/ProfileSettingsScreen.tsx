@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -40,6 +39,8 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
   );
   const [newName, setNewName] = useState('');
   const [newThreshold, setNewThreshold] = useState('90');
+  const [policyError, setPolicyError] = useState<string | null>(null);
+  const [savingPolicy, setSavingPolicy] = useState(false);
 
   useEffect(() => {
     void listPiiTypes().then(setPiiTypes).catch(() => {});
@@ -52,8 +53,14 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
 
   const handleCreate = async () => {
     if (!newName.trim()) return;
+    setPolicyError(null);
+    setSavingPolicy(true);
     try {
-      const pct = Math.min(100, Math.max(0, Number(newThreshold) || 70));
+      const parsedThreshold = Number(newThreshold);
+      if (!Number.isFinite(parsedThreshold) || parsedThreshold < 0 || parsedThreshold > 100) {
+        throw new Error('Confidence must be between 0 and 100.');
+      }
+      const pct = parsedThreshold;
       const piiTypeIds = piiTypes
         .map((t) => Number(t.id))
         .filter((n) => Number.isFinite(n));
@@ -66,7 +73,9 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
       await onRefreshPolicies();
       if (created.id) onSelectPolicy(created.id);
     } catch (err: unknown) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to create policy');
+      setPolicyError(err instanceof Error ? err.message : 'Failed to create policy');
+    } finally {
+      setSavingPolicy(false);
     }
   };
 
@@ -125,8 +134,13 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
           value={newThreshold}
           onChangeText={setNewThreshold}
         />
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => void handleCreate()}>
-          <Text style={styles.primaryBtnText}>Create Policy</Text>
+        {policyError && <Text accessibilityRole="alert" style={styles.policyError}>{policyError}</Text>}
+        <TouchableOpacity
+          style={[styles.primaryBtn, (savingPolicy || !newName.trim()) && { opacity: 0.55 }]}
+          disabled={savingPolicy || !newName.trim()}
+          onPress={() => void handleCreate()}
+        >
+          <Text style={styles.primaryBtnText}>{savingPolicy ? 'Saving…' : 'Create Policy'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -179,6 +193,7 @@ const styles = StyleSheet.create({
   policyBadge: { fontSize: 12, fontWeight: '700', color: Colors.primary },
   meta: { fontSize: 12, color: Colors.secondary },
   deleteLink: { fontSize: 12, fontWeight: '600', color: Colors.error, marginTop: 4 },
+  policyError: { fontSize: 12, color: Colors.error },
   input: {
     height: 42,
     borderRadius: 10,

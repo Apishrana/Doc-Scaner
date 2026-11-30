@@ -16,7 +16,6 @@ from routes.notificationRouter import notificationRouter
 from routes.dashboardRouter import dashboardRouter
 from routes.auditRouter import auditRouter
 from routes.healthRouter import healthRouter
-from middleware.auditMiddleware import AuditMiddleware
 from uvicorn import run
 
 app = FastAPI(openapi_url="/openapi.json" if os.environ.get("DEBUG") == "True" else "")
@@ -35,8 +34,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
-app.add_middleware(AuditMiddleware)
-
 app.include_router(authRouter)
 app.include_router(documentRouter)
 app.include_router(originalDocumentRouter)

@@ -21,6 +21,7 @@ from models.user import User
 from controllers.privacyScannerController import (
     _ownedJob,
 )
+from controllers.auditLogWriter import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -56,7 +57,7 @@ def bulkUpdateDetectionsController(
     user: User = Depends(getCurrentUser),
     session: Session = Depends(getSession),
 ):
-    _ownedJob(job_id, user, session)
+    job = _ownedJob(job_id, user, session)
     items = session.exec(
         select(Detections).where(
             Detections.scan_job_id == job_id, Detections.id.in_(payload.detection_ids)
@@ -67,6 +68,7 @@ def bulkUpdateDetectionsController(
     for item in items:
         item.action = payload.action
     session.add_all(items)
+    writeAuditLog(user, "detections.reviewed", "document", job.document_id, session)
     session.commit()
     return {"updated_count": len(items)}
 
@@ -96,6 +98,8 @@ def updateDetectionController(
     item = getDetectionController(job_id, detection_id, user, session)
     item.action = payload.action
     session.add(item)
+    job = _ownedJob(job_id, user, session)
+    writeAuditLog(user, "detection.reviewed", "document", job.document_id, session)
     session.commit()
     session.refresh(item)
     return item

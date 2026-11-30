@@ -21,6 +21,7 @@ from models.user import User
 from controllers.privacyScannerController import (
     _ownedPolicy,
 )
+from controllers.auditLogWriter import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -40,15 +41,19 @@ def createPolicyController(
     user: User = Depends(getCurrentUser),
     session: Session = Depends(getSession),
 ):
-    if payload.pii_type_ids:
+    policyName = payload.name.strip()
+    if not policyName:
+        raise HTTPException(422, "Policy name cannot be empty")
+    piiTypeIds = list(dict.fromkeys(payload.pii_type_ids))
+    if piiTypeIds:
         existing = session.exec(
-            select(PiiTypes.id).where(PiiTypes.id.in_(payload.pii_type_ids))
+            select(PiiTypes.id).where(PiiTypes.id.in_(piiTypeIds))
         ).all()
-        if set(existing) != set(payload.pii_type_ids):
+        if set(existing) != set(piiTypeIds):
             raise HTTPException(422, "Unknown PII type")
     policy = ScanPolicies(
         user_id=user.id,
-        name=payload.name.strip(),
+        name=policyName,
         min_confidence=payload.min_confidence,
     )
     session.add(policy)
@@ -56,12 +61,13 @@ def createPolicyController(
     session.add_all(
         [
             PolicyPiiTypes(id=policy.id, pii_type_id=typeId)
-            for typeId in payload.pii_type_ids
+            for typeId in piiTypeIds
         ]
     )
+    writeAuditLog(user, "policy.created", "policy", policy.id, session)
     session.commit()
     session.refresh(policy)
-    return policy
+    return {**policy.model_dump(), "pii_type_ids": piiTypeIds}
 
 def listPoliciesController(
     user: User = Depends(getCurrentUser), session: Session = Depends(getSession)
@@ -111,6 +117,7 @@ def updatePolicyController(
             ]
         )
     session.add(policy)
+    writeAuditLog(user, "policy.updated", "policy", policy.id, session)
     session.commit()
     session.refresh(policy)
     return policy
@@ -126,5 +133,6 @@ def deletePolicyController(
     ).first():
         raise HTTPException(409, "Policy is used by a scan job")
     session.delete(policy)
+    writeAuditLog(user, "policy.deleted", "policy", policy.id, session)
     session.commit()
     return Response(status_code=204)

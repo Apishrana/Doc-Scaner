@@ -21,6 +21,7 @@ from models.user import User
 from controllers.privacyScannerController import (
     _ownedJob,
 )
+from controllers.auditLogWriter import writeAuditLog
 from models.apiModels import (
     BulkDetectionUpdate, DeviceToken, DetectionUpdate, PolicyCreate, PolicyUpdate, RedactionRequest, ScanRequest,
 )
@@ -60,6 +61,7 @@ def createScanController(
     )
     session.add(job)
     session.flush()
+    writeAuditLog(user, "scan.queued", "document", doc.id, session)
     session.commit()
     session.refresh(job)
     return job

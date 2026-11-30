@@ -37,7 +37,10 @@ def listAuditLogsController(
 ):
     return session.exec(
         select(AuditLogs)
-        .where(AuditLogs.user_id == user.id)
+        .where(
+            AuditLogs.user_id == user.id,
+            AuditLogs.action.not_like("% -> %"),
+        )
         .order_by(AuditLogs.created_at.desc())
         .offset(offset)
         .limit(limit)
