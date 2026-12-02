@@ -72,9 +72,24 @@ def createPolicyController(
 def listPoliciesController(
     user: User = Depends(getCurrentUser), session: Session = Depends(getSession)
 ):
-    return session.exec(
+    policies = session.exec(
         select(ScanPolicies).where(ScanPolicies.user_id == user.id)
     ).all()
+    if not policies:
+        return []
+    policyIds = [policy.id for policy in policies]
+    links = session.exec(
+        select(PolicyPiiTypes.id, PolicyPiiTypes.pii_type_id).where(
+            PolicyPiiTypes.id.in_(policyIds)
+        )
+    ).all()
+    typesByPolicy: dict[UUID, list[int]] = {policyId: [] for policyId in policyIds}
+    for policyId, piiTypeId in links:
+        typesByPolicy[policyId].append(piiTypeId)
+    return [
+        {**policy.model_dump(), "pii_type_ids": typesByPolicy[policy.id]}
+        for policy in policies
+    ]
 
 def getPolicyController(
     policy_id: UUID,

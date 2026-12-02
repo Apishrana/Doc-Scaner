@@ -215,6 +215,49 @@ def test_policy_crud_validation_and_fk_delete(api_env):
     assert deleted.status_code == 204
 
 
+def test_chunked_document_upload_stays_encrypted_and_joins_parts(api_env):
+    client, _engine, fake_supabase, _processor = api_env
+    headers = _auth_headers(client, "chunked@example.com")
+    content = b"%PDF-1.4\n" + (b"private document data\n" * 60000)
+
+    started = client.post("/documents/uploads", headers=headers, json={})
+    assert started.status_code == 200
+    upload = started.json()
+    upload_id = upload["upload_id"]
+    chunk_size = upload["chunk_size"]
+    parts = [content[pos : pos + chunk_size] for pos in range(0, len(content), chunk_size)]
+
+    for part_index, part in enumerate(parts):
+        response = client.put(
+            f"/documents/uploads/{upload_id}/parts/{part_index}",
+            headers={**headers, "Content-Type": "application/octet-stream"},
+            content=part,
+        )
+        assert response.status_code == 200
+
+    stored = fake_supabase.storage.buckets["scan files"]
+    staged_keys = [key for key in stored if key.startswith("upload-parts/")]
+    assert len(staged_keys) == len(parts)
+    assert all(doc_ctrl.decryptFile(stored[key]) == part for key, part in zip(sorted(staged_keys), parts))
+
+    completed = client.post(
+        f"/documents/uploads/{upload_id}/complete",
+        headers=headers,
+        json={
+            "filename": "large-report.pdf",
+            "mime_type": "application/pdf",
+            "size_bytes": len(content),
+            "part_count": len(parts),
+        },
+    )
+    assert completed.status_code == 200
+    document = completed.json()["document"]
+    final_key = next(key for key in stored if key.endswith("/large-report.pdf/enc"))
+    assert doc_ctrl.decryptFile(stored[final_key]) == content
+    assert not any(key.startswith("upload-parts/") for key in stored)
+    assert document["filename"] == "large-report.pdf"
+
+
 def test_upload_validation_scan_review_redact_and_delete_cascade(api_env):
     client, engine, fake_supabase, processor = api_env
     headers = _auth_headers(client)

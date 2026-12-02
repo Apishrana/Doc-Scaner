@@ -16,7 +16,7 @@ import {
   getScanJob,
   retryScanJob,
   startDocumentScan,
-  uploadDocumentMultipart,
+  uploadDocumentInParts,
 } from '../api/client';
 
 interface ScanModalProps {
@@ -39,6 +39,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({
   } | null>(null);
   const [scanning, setScanning] = useState(false);
   const [job, setJob] = useState<ScanJob | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cancelledRef = useRef(false);
 
@@ -48,6 +49,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({
       setSelectedFile(null);
       setScanning(false);
       setJob(null);
+      setUploadProgress(null);
       setError(null);
     } else {
       cancelledRef.current = false;
@@ -118,14 +120,20 @@ export const ScanModal: React.FC<ScanModalProps> = ({
     }
     setError(null);
     setScanning(true);
+    setJob(null);
+    setUploadProgress(0);
     cancelledRef.current = false;
 
     try {
-      const uploaded = await uploadDocumentMultipart(selectedFile);
+      const uploaded = await uploadDocumentInParts(selectedFile, (uploadedParts, totalParts) => {
+        setUploadProgress(Math.round((uploadedParts / totalParts) * 100));
+      });
+      setUploadProgress(null);
       const started = await startDocumentScan(uploaded.id, activePolicy?.id);
       await pollUntilDone(started, uploaded.id);
     } catch (err: unknown) {
       setScanning(false);
+      setUploadProgress(null);
       setError(err instanceof Error ? err.message : 'Upload or scan failed.');
     }
   };
@@ -190,19 +198,30 @@ export const ScanModal: React.FC<ScanModalProps> = ({
             </Text>
           </TouchableOpacity>
 
-          {scanning && job && (
+          {scanning && (job || uploadProgress !== null) && (
             <View style={styles.statusBox}>
               <ActivityIndicator color={Colors.primary} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.statusTitle}>Status: {job.status}</Text>
-                <Text style={styles.statusSub}>Job ID: {job.id}</Text>
+                {job ? (
+                  <>
+                    <Text style={styles.statusTitle}>Status: {job.status}</Text>
+                    <Text style={styles.statusSub}>Job ID: {job.id}</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.statusTitle}>Uploading document</Text>
+                    <Text style={styles.statusSub}>{uploadProgress}% complete</Text>
+                  </>
+                )}
               </View>
-              <TouchableOpacity
-                style={styles.cancelChip}
-                onPress={() => void handleCancelJob()}
-              >
-                <Text style={styles.cancelChipText}>Cancel</Text>
-              </TouchableOpacity>
+              {job && (
+                <TouchableOpacity
+                  style={styles.cancelChip}
+                  onPress={() => void handleCancelJob()}
+                >
+                  <Text style={styles.cancelChipText}>Cancel</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 

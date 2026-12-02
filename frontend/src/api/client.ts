@@ -311,22 +311,104 @@ export async function getMe(): Promise<AuthUser> {
   return normalizeUser(raw);
 }
 
-export async function uploadDocumentMultipart(file: { uri: string; name: string; mimeType: string }): Promise<DocumentItem> {
-  const form = new FormData();
+export async function uploadDocumentInParts(
+  file: { uri: string; name: string; mimeType: string },
+  onProgress?: (uploadedParts: number, totalParts: number) => void,
+): Promise<DocumentItem> {
+  return uploadDocumentInPartsInternal(file, onProgress);
+}
+
+function decodeBase64Bytes(value: string): ArrayBuffer {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes.buffer;
+}
+
+async function uploadDocumentInPartsInternal(
+  file: { uri: string; name: string; mimeType: string },
+  onProgress?: (uploadedParts: number, totalParts: number) => void,
+): Promise<DocumentItem> {
+  let browserFile: Blob | null = null;
+  let fileSize = 0;
   if (Platform.OS === 'web') {
     const fileResponse = await fetch(file.uri);
     if (!fileResponse.ok) throw new Error('Could not read the selected document. Please choose it again.');
-    const browserFile = await fileResponse.blob();
-    form.append('file', browserFile, file.name);
+    browserFile = await fileResponse.blob();
+    fileSize = browserFile.size;
   } else {
-    form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+    const info = await FileSystem.getInfoAsync(file.uri);
+    if (!info.exists || typeof info.size !== 'number') {
+      throw new Error('Could not read the selected document. Please choose it again.');
+    }
+    fileSize = info.size;
   }
-  const raw = await apiRequest<unknown>('/documents/', { method: 'POST', body: form });
-  const record = isRecord(raw) && isRecord(raw.document) ? raw.document : raw;
-  if (!isRecord(record) || !getString(record, 'id')) {
-    throw new Error('Upload finished, but the server did not return the saved document.');
+
+  if (!fileSize) throw new Error('The selected file is empty.');
+
+  const session = await apiRequest<Record<string, unknown>>('/documents/uploads', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+  const uploadId = getString(session, 'upload_id');
+  const chunkSize = Number(session.chunk_size ?? 1024 * 1024);
+  const maxFileBytes = Number(session.max_file_bytes ?? 25 * 1024 * 1024);
+  if (!uploadId || !Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
+    throw new Error('The server could not start this upload.');
   }
-  return normalizeDocument(record);
+  if (fileSize > maxFileBytes) {
+    throw new Error(`This file is larger than the ${Math.floor(maxFileBytes / (1024 * 1024))} MB upload limit.`);
+  }
+
+  const totalParts = Math.ceil(fileSize / chunkSize);
+  let attemptedParts = 0;
+  try {
+    for (let partIndex = 0; partIndex < totalParts; partIndex += 1) {
+      const position = partIndex * chunkSize;
+      const length = Math.min(chunkSize, fileSize - position);
+      let partBytes: ArrayBuffer;
+      if (browserFile) {
+        partBytes = await browserFile.slice(position, position + length).arrayBuffer();
+      } else {
+        const encodedPart = await FileSystem.readAsStringAsync(file.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+          position,
+          length,
+        });
+        partBytes = decodeBase64Bytes(encodedPart);
+      }
+
+      attemptedParts = partIndex + 1;
+      await apiRequest(`/documents/uploads/${uploadId}/parts/${partIndex}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: new Blob([partBytes], { type: 'application/octet-stream' }),
+      });
+      onProgress?.(partIndex + 1, totalParts);
+    }
+
+    const raw = await apiRequest<unknown>(`/documents/uploads/${uploadId}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({
+        filename: file.name,
+        mime_type: file.mimeType,
+        size_bytes: fileSize,
+        part_count: totalParts,
+      }),
+    });
+    const record = isRecord(raw) && isRecord(raw.document) ? raw.document : raw;
+    if (!isRecord(record) || !getString(record, 'id')) {
+      throw new Error('Upload finished, but the server did not return the saved document.');
+    }
+    return normalizeDocument(record);
+  } catch (error) {
+    await apiRequest(`/documents/uploads/${uploadId}?part_count=${attemptedParts}`, {
+      method: 'DELETE',
+    }).catch(() => undefined);
+    throw error;
+  }
 }
 
 async function listRawDocuments(): Promise<Record<string, unknown>[]> {
@@ -518,6 +600,16 @@ export async function listPolicies(): Promise<ScanPolicy[]> {
 export async function createPolicy(payload: { name: string; min_confidence?: number; pii_type_ids?: number[] }): Promise<ScanPolicy> {
   const raw = await apiRequest<Record<string, unknown>>('/policies', {
     method: 'POST', body: JSON.stringify(payload),
+  });
+  return normalizePolicy(isRecord(raw.policy) ? raw.policy : raw);
+}
+
+export async function updatePolicy(
+  policyId: string,
+  payload: { name?: string; min_confidence?: number; pii_type_ids?: number[] },
+): Promise<ScanPolicy> {
+  const raw = await apiRequest<Record<string, unknown>>(`/policies/${policyId}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
   });
   return normalizePolicy(isRecord(raw.policy) ? raw.policy : raw);
 }

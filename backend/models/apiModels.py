@@ -8,6 +8,12 @@ from pydantic import Field as SchemaField
 class ScanRequest(BaseModel):
     policy_id: UUID | None = None
 
+class DocumentUploadComplete(BaseModel):
+    filename: str = SchemaField(min_length=1, max_length=255)
+    mime_type: str = SchemaField(min_length=1, max_length=100)
+    size_bytes: int = SchemaField(gt=0)
+    part_count: int = SchemaField(gt=0, le=100)
+
 class DetectionUpdate(BaseModel):
     action: DetectionAction
 
