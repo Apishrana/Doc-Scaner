@@ -30,6 +30,7 @@ corsOrigins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=corsOrigins,
+    allow_origin_regex=r"https://doc-scaner-(?:git-main|[a-z0-9]+)-apish-ranas-projects\.vercel\.app",
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
