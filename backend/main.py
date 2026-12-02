@@ -5,6 +5,11 @@ from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from middleware.auditMiddleware import AuditMiddleware
+from middleware.rateLimitMiddleware import (
+    RateLimitConfig,
+    RateLimitMiddleware,
+    SlidingWindowRateLimiter,
+)
 from routes.authRouter import authRouter
 from routes.documentRouter import documentRouter
 from routes.originalDocumentRouter import originalDocumentRouter
@@ -20,7 +25,13 @@ from routes.healthRouter import healthRouter
 from uvicorn import run
 
 app = FastAPI(openapi_url="/openapi.json" if os.environ.get("DEBUG") == "True" else "")
+rateLimiter = SlidingWindowRateLimiter()
 app.add_middleware(AuditMiddleware)
+app.add_middleware(
+    RateLimitMiddleware,
+    limiter=rateLimiter,
+    config=RateLimitConfig.fromEnvironment(),
+)
 corsOrigins = [
     origin.strip().rstrip("/")
     for origin in os.environ.get(
@@ -36,6 +47,12 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=[
+        "X-RateLimit-Limit",
+        "X-RateLimit-Remaining",
+        "X-RateLimit-Reset",
+        "Retry-After",
+    ],
 )
 app.include_router(authRouter)
 app.include_router(documentRouter)

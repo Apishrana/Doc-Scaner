@@ -115,6 +115,7 @@ def api_env(tmp_path: Path):
         if hasattr(mod, "supabase"):
             mod.supabase = fake_supabase
 
+    app_main.rateLimiter.reset()
     app_main.app.dependency_overrides[db_mod.getSession] = lambda: Session(engine)
 
     with Session(engine) as session:
