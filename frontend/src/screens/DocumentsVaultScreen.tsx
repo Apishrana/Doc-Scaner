@@ -14,7 +14,7 @@ import { DocumentItem } from '../types/api';
 import { listDocuments } from '../api/client';
 
 interface DocumentsVaultScreenProps {
-  onSelectDocument: (docId: string) => void;
+  onSelectDocument: (document: DocumentItem) => void;
   onOpenScan: () => void;
 }
 
@@ -122,7 +122,7 @@ export const DocumentsVaultScreen: React.FC<DocumentsVaultScreenProps> = ({
             return (
               <TouchableOpacity
                 style={styles.card}
-                onPress={() => onSelectDocument(item.id)}
+                onPress={() => onSelectDocument(item)}
               >
                 <View
                   style={[

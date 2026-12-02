@@ -80,6 +80,8 @@ export default function App() {
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
 
   const [activeDoc, setActiveDoc] = useState<DocumentItem | null>(null);
+  const [documentLoading, setDocumentLoading] = useState(false);
+  const [documentError, setDocumentError] = useState<string | null>(null);
   const [activeJob, setActiveJob] = useState<ScanJob | null>(null);
   const [detections, setDetections] = useState<PIIDetection[]>([]);
   const [latestRedaction, setLatestRedaction] = useState<RedactionOutput | null>(null);
@@ -150,7 +152,19 @@ export default function App() {
     }
   }, [user, refreshWorkspace]);
 
-  const openDocument = async (docId: string) => {
+  const openDocument = async (documentOrId: DocumentItem | string) => {
+    const selectedDocument = typeof documentOrId === 'string'
+      ? recentDocs.find((document) => document.id === documentOrId) ?? null
+      : documentOrId;
+    const docId = typeof documentOrId === 'string' ? documentOrId : documentOrId.id;
+    if (selectedDocument) setActiveDoc(selectedDocument);
+    setActiveJob(null);
+    setDetections([]);
+    setLatestRedaction(null);
+    setAuditTrail([]);
+    setDocumentError(null);
+    setDocumentLoading(true);
+    setRoute('document-details');
     try {
       const res = await getDocumentDetails(docId);
       setActiveDoc(res.document);
@@ -158,9 +172,10 @@ export default function App() {
       setDetections(res.detections || []);
       setLatestRedaction(res.latest_redaction);
       setAuditTrail(res.audit_trail || []);
-      setRoute('document-details');
     } catch (err: unknown) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Unable to load document');
+      setDocumentError(err instanceof Error ? err.message : 'Unable to load document.');
+    } finally {
+      setDocumentLoading(false);
     }
   };
 
@@ -319,7 +334,7 @@ export default function App() {
 
           {route === 'documents' && (
             <DocumentsVaultScreen
-              onSelectDocument={(id) => void openDocument(id)}
+              onSelectDocument={(document) => void openDocument(document)}
               onOpenScan={() => setScanOpen(true)}
             />
           )}
@@ -337,7 +352,30 @@ export default function App() {
             />
           )}
 
-          {route === 'document-details' && activeDoc && (
+          {route === 'document-details' && documentLoading && (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+              <ActivityIndicator size="large" color={Colors.primary} />
+              <Text style={{ color: Colors.onSurface }}>Loading document…</Text>
+            </View>
+          )}
+
+          {route === 'document-details' && !documentLoading && documentError && (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+              <Text style={{ color: Colors.error, fontWeight: '600', textAlign: 'center' }}>
+                {documentError}
+              </Text>
+              {activeDoc && (
+                <TouchableOpacity
+                  onPress={() => void openDocument(activeDoc)}
+                  style={{ backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12 }}
+                >
+                  <Text style={{ color: Colors.onPrimary, fontWeight: '600' }}>Retry</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          {route === 'document-details' && !documentLoading && !documentError && activeDoc && (
             <DocumentDetailsScreen
               document={activeDoc}
               latestJob={activeJob}
