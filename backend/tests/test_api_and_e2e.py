@@ -203,6 +203,9 @@ def test_policy_crud_validation_and_fk_delete(api_env):
     assert created.status_code == 201
     pol_id = created.json()["id"]
     assert created.json()["pii_type_ids"] == [1]
+    listed = client.get("/policies", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["pii_type_ids"] == [1]
 
     bad_ws = client.patch(f"/policies/{pol_id}", headers=headers, json={"name": "   "})
     assert bad_ws.status_code == 422
@@ -210,6 +213,7 @@ def test_policy_crud_validation_and_fk_delete(api_env):
     updated = client.patch(f"/policies/{pol_id}", headers=headers, json={"pii_type_ids": [1, 2, 1]})
     assert updated.status_code == 200
     assert updated.json()["pii_type_ids"] == [1, 2]
+    assert client.get("/policies", headers=headers).json()[0]["pii_type_ids"] == [1, 2]
 
     deleted = client.delete(f"/policies/{pol_id}", headers=headers)
     assert deleted.status_code == 204
