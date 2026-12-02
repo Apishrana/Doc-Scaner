@@ -1,3 +1,5 @@
+from pathlib import PurePosixPath
+import re
 from uuid import UUID
 
 from fastapi import HTTPException, Response
@@ -36,18 +38,41 @@ def _ownedRedaction(redactionId: UUID, user: User, session: Session) -> Redactio
     return item
 
 def _redactedFile(redactionId: UUID, user: User, session: Session, disposition: str):
-    item = _ownedRedaction(redactionId, user, session)
+    row = session.exec(
+        select(Redactions, Documents)
+        .join(ScanJobs, Redactions.scan_job_id == ScanJobs.id)
+        .join(Documents, ScanJobs.document_id == Documents.id)
+        .where(Redactions.id == redactionId, Documents.user_id == user.id)
+    ).first()
+    if not row:
+        raise HTTPException(404, "Redaction not found")
+    item, doc = row
     if not item.output_storage_key:
         raise HTTPException(404, "Sanitized file is not available")
     try:
         data = decryptFile(_storageContent(item.output_storage_key))
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(404, "Sanitized file is unavailable") from exc
+
+    mimeType = doc.mime_type or "application/octet-stream"
+    ext = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}.get(mimeType)
+    if not ext:
+        suffix = PurePosixPath(item.output_storage_key).name
+        for candidate in (".pdf", ".png", ".jpg", ".jpeg"):
+            if f"{candidate}.enc" in suffix or suffix.endswith(candidate):
+                ext = candidate
+                break
+    safeBase = re.sub(r"[^A-Za-z0-9._-]", "_", doc.filename or f"sanitized-{redactionId}")
+    if ext and not safeBase.lower().endswith(ext):
+        safeBase = f"{safeBase}{ext}"
+    filename = safeBase if safeBase.lower().startswith("sanitized") else f"sanitized-{safeBase}"
     return Response(
         data,
-        media_type="application/octet-stream",
+        media_type=mimeType,
         headers={
-            "Content-Disposition": f'{disposition}; filename="sanitized-{redactionId}"'
+            "Content-Disposition": f'{disposition}; filename="{filename}"'
         },
     )
 

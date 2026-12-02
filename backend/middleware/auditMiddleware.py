@@ -10,7 +10,7 @@ from controllers.authController import ALGORITHM, SECRET_KEY
 from models.scans import AuditLogs
 from models.user import User
 from sqlmodel import Session
-from utils.db import engine
+import utils.db as db_utils
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
         clientIp = request.client.host if request.client else None
         action = f"{request.method} {routePath} -> {statusCode}"
         try:
-            with Session(engine) as session:
+            with Session(db_utils.engine) as session:
                 if session.get(User, userId) is None:
                     return
                 session.add(

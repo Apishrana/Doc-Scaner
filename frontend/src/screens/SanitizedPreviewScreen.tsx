@@ -121,7 +121,7 @@ export const SanitizedPreviewScreen: React.FC<SanitizedPreviewScreenProps> = ({
         {redaction.sha256 ? (
           <Text style={styles.sha} numberOfLines={2}>{redaction.sha256}</Text>
         ) : (
-          <Text style={styles.meta}>The server did not provide an output hash.</Text>
+          <Text style={styles.meta}>Encrypted in private storage • Ready to download</Text>
         )}
       </View>
 

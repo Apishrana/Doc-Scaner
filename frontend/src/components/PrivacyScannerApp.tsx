@@ -168,12 +168,17 @@ export default function App() {
     if (!activeDoc) return;
     try {
       const activePol =
-        policies.find((p) => p.is_active || p.isActive) ?? policies[0];
+        policies.find((p) => p.id === activePolicyId) ??
+        policies.find((p) => p.is_active || p.isActive) ??
+        policies[0];
       let job = await startDocumentScan(activeDoc.id, activePol?.id);
       while (job.status === 'queued' || job.status === 'processing') {
         await new Promise((r) => setTimeout(r, 800));
         const res = await getScanJob(job.id);
         job = res.scan_job ?? (res as unknown as ScanJob);
+      }
+      if (job.status === 'failed') {
+        throw new Error(job.error_message || 'Re-scan failed.');
       }
       await openDocument(activeDoc.id);
       await refreshWorkspace();
@@ -183,19 +188,31 @@ export default function App() {
   };
 
   const handleUpdateAction = async (detectionId: string, action: PIIAction) => {
+    const previous = detections;
     setDetections((prev) =>
       prev.map((d) => (d.id === detectionId ? { ...d, action } : d))
     );
     if (activeJob) {
-      await updateDetectionAction(activeJob.id, detectionId, action).catch(() => {});
+      try {
+        await updateDetectionAction(activeJob.id, detectionId, action);
+      } catch (err: unknown) {
+        setDetections(previous);
+        Alert.alert('Update Failed', err instanceof Error ? err.message : 'Could not update detection.');
+      }
     }
   };
 
   const handleBulkAction = async (action: PIIAction) => {
+    const previous = detections;
     const detectionIds = detections.map((d) => d.id).filter(Boolean);
     setDetections((prev) => prev.map((d) => ({ ...d, action })));
     if (activeJob && detectionIds.length > 0) {
-      await bulkUpdateDetections(activeJob.id, action, detectionIds).catch(() => {});
+      try {
+        await bulkUpdateDetections(activeJob.id, action, detectionIds);
+      } catch (err: unknown) {
+        setDetections(previous);
+        Alert.alert('Update Failed', err instanceof Error ? err.message : 'Could not update detections.');
+      }
     }
   };
 

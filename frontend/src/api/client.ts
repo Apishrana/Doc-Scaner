@@ -242,12 +242,15 @@ function normalizePolicy(raw: Record<string, unknown>): ScanPolicy {
 
 function normalizeRedaction(raw: Record<string, unknown>, job?: ScanJob): RedactionOutput {
   const redactionMode = getString(raw, 'mode') as RedactionMode;
+  const outputFileName =
+    getString(raw, 'output_file_name', 'outputFileName') || 'sanitized-document';
+  const rawCount = raw.redacted_count ?? raw.redactedCount ?? job?.detections_count ?? 0;
   return {
     id: getString(raw, 'id'),
     scan_job_id: getString(raw, 'scan_job_id'),
     mode: redactionMode || 'blackout',
-    output_file_name: 'sanitized-document',
-    redacted_count: job?.detections_count ?? Number(raw.redacted_count ?? 0),
+    output_file_name: outputFileName,
+    redacted_count: Number(rawCount),
     sha256: getString(raw, 'sha256'),
     created_at: getString(raw, 'created_at'),
   };
@@ -380,6 +383,8 @@ export async function getDocumentDetails(documentId: string) {
   if (latestRedaction) document.status = 'sanitized';
   else if (latestJob?.status === 'completed') {
     document.status = (latestJob.detections_count ?? 0) > 0 ? 'flagged' : 'scanned';
+  } else if (latestJob?.status === 'failed') {
+    document.status = 'failed';
   }
   return {
     document,
@@ -453,7 +458,11 @@ export async function generateSanitizedDocument(jobId: string, config: Redaction
     job = (await getScanJob(job.id)).scan_job;
   }
   if (job.status !== 'completed') throw new Error(job.error_message || 'Redaction failed.');
-  return normalizeRedaction(rawRedaction, job);
+  try {
+    return (await getRedactionDetails(redactionId)).redaction;
+  } catch {
+    return normalizeRedaction(rawRedaction, job);
+  }
 }
 
 export async function listRedactions(jobId: string): Promise<{ items: RedactionOutput[] }> {

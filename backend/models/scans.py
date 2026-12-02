@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from enum import Enum
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, CheckConstraint
+from sqlalchemy import JSON, BigInteger, CheckConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -81,7 +81,7 @@ class Documents(SQLModel, table=True):
     )
     sha256: str = Field(
         sa_column_args=[
-            CheckConstraint("sha256 IS NULL OR sha256 ~ '^[0-9a-fA-F]{64}$'")
+            CheckConstraint("sha256 IS NULL OR length(sha256) = 64")
         ]
     )
     storage_key: str | None = None
@@ -149,7 +149,9 @@ class Detections(SQLModel, table=True):
     page_no: int | None = Field(
         default=None, sa_column_args=[CheckConstraint("page_no >= 1")]
     )
-    bbox: dict[str, int] | None = Field(default=None, sa_type=JSONB)
+    bbox: dict[str, int] | None = Field(
+        default=None, sa_type=JSON().with_variant(JSONB(), "postgresql")
+    )
     masked_value: str | None = None
     value_hash: str | None = None
     confidence: float = Field(

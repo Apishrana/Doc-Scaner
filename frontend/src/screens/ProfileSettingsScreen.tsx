@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -79,6 +80,18 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
     }
   };
 
+  const handleDeletePolicy = async (policyId: string) => {
+    setPolicyError(null);
+    try {
+      await deletePolicy(policyId);
+      await onRefreshPolicies();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete policy';
+      setPolicyError(msg);
+      Alert.alert('Delete Policy Failed', msg);
+    }
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.card}>
@@ -95,7 +108,19 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
         const isDefault = p.is_system_default || p.isSystemDefault;
         const rawMin = p.min_confidence ?? p.confidence_threshold ?? p.confidenceThreshold ?? 0.7;
         const pct = rawMin <= 1 ? Math.round(rawMin * 100) : Math.round(rawMin);
-        return (
+        const handleDeletePolicy = async (policyId: string) => {
+    setPolicyError(null);
+    try {
+      await deletePolicy(policyId);
+      await onRefreshPolicies();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete policy';
+      setPolicyError(msg);
+      Alert.alert('Delete Policy Failed', msg);
+    }
+  };
+
+  return (
           <TouchableOpacity
             key={p.id}
             style={[styles.card, isActive && styles.cardActive]}
@@ -110,7 +135,7 @@ export const ProfileSettingsScreen: React.FC<ProfileSettingsScreenProps> = ({
             </Text>
             {!isDefault && (
               <TouchableOpacity
-                onPress={() => void deletePolicy(p.id).then(onRefreshPolicies)}
+                onPress={() => void handleDeletePolicy(p.id)}
               >
                 <Text style={styles.deleteLink}>Delete Policy</Text>
               </TouchableOpacity>

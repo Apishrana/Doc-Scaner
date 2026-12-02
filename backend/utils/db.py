@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from models.scans import Documents  # noqa: F401
@@ -6,6 +7,7 @@ from models.user import User  # noqa: F401
 from sqlmodel import Session, SQLModel, create_engine
 from supabase import Client, create_client
 
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 load_dotenv()
 
 

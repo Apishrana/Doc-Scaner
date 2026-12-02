@@ -9,6 +9,7 @@ from models.scans import (
     Detections,
     DocumentStatus,
     Documents,
+    Notifications,
     Redactions,
     ScanJobStatus,
     ScanJobs,
@@ -175,6 +176,20 @@ class JobQueue:
             job.heartbeat_at = None
             job.worker_id = None
             job.error = None
+            if job.task_type == "redaction":
+                notifTitle = "Sanitized document ready"
+                notifBody = f"{document.filename}: {result.redactionCount} redaction(s) applied."
+            else:
+                notifTitle = "Scan completed"
+                notifBody = f"{document.filename}: {len(result.detections)} PII item(s) detected."
+            session.add(
+                Notifications(
+                    user_id=document.user_id,
+                    title=notifTitle,
+                    body=notifBody,
+                    scan_job_id=job.id,
+                )
+            )
             session.add(document)
             session.add(job)
             session.commit()
@@ -200,6 +215,18 @@ class JobQueue:
             job.heartbeat_at = None
             job.worker_id = None
             job.error = f"stage={error.stage}; error={type(error).__name__}"
+            if terminal:
+                document = session.get(Documents, job.document_id)
+                if document is not None:
+                    actionLabel = "Redaction" if job.task_type == "redaction" else "Scan"
+                    session.add(
+                        Notifications(
+                            user_id=document.user_id,
+                            title=f"{actionLabel} failed",
+                            body=f"{document.filename}: {actionLabel.lower()} failed ({type(error).__name__}).",
+                            scan_job_id=job.id,
+                        )
+                    )
             session.add(job)
             session.commit()
             return terminal

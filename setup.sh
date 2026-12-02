@@ -36,16 +36,16 @@ EOF
 fi
 
 if [[ ! -f frontend/.env ]] || \
-   ! grep -q "^EXPO_PUBLIC_BACKEND_URL=" App/.env ; then
+   ! grep -q "^EXPO_PUBLIC_BACKEND_URL=" frontend/.env ; then
 cat > frontend/.env <<EOF
-EXPO_PUBLIC_BACKEND_URL=http://0.0.0.0:8000
+EXPO_PUBLIC_BACKEND_URL=http://127.0.0.1:8000
 EOF
-    echo "App/.env created/updated"
+    echo "frontend/.env created/updated"
 fi
 
 
 cd backend;
-uv sync;
+uv sync --extra worker;
 
 cd ../;
 

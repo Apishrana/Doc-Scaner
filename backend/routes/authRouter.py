@@ -1,7 +1,7 @@
 from controllers.authController import getCurrentUser, loginController, signupController
 from fastapi import Depends, Request
 from fastapi.routing import APIRouter
-from models.auth import LoginModal, SignupModal
+from models.auth import LoginModal, SignupModal, UserPublic
 from models.user import User
 from sqlmodel import Session
 from utils.db import getSession
@@ -18,7 +18,7 @@ def login(
     return loginController(userInput, session, request.client.host if request.client else None)
 
 
-@authRouter.post("/signup")
+@authRouter.post("/signup", response_model=UserPublic)
 def signup(
     userInput: SignupModal,
     request: Request,
@@ -27,8 +27,8 @@ def signup(
     return signupController(userInput, session, request.client.host if request.client else None)
 
 
-@authRouter.get("/me")
+@authRouter.get("/me", response_model=UserPublic)
 def me(user: User = Depends(getCurrentUser)):  # noqa: B008
-    return user
+    return UserPublic.model_validate(user)
 
 

@@ -95,32 +95,40 @@ def updatePolicyController(
 ):
     policy = _ownedPolicy(policy_id, user, session)
     if payload.name is not None:
-        policy.name = payload.name.strip()
+        policyName = payload.name.strip()
+        if not policyName:
+            raise HTTPException(422, "Policy name cannot be empty")
+        policy.name = policyName
     if payload.min_confidence is not None:
         policy.min_confidence = payload.min_confidence
     if payload.pii_type_ids is not None:
-        if payload.pii_type_ids:
+        piiTypeIds = list(dict.fromkeys(payload.pii_type_ids))
+        if piiTypeIds:
             existing = session.exec(
-                select(PiiTypes.id).where(PiiTypes.id.in_(payload.pii_type_ids))
+                select(PiiTypes.id).where(PiiTypes.id.in_(piiTypeIds))
             ).all()
-            if set(existing) != set(payload.pii_type_ids):
+            if set(existing) != set(piiTypeIds):
                 raise HTTPException(422, "Unknown PII type")
         current = session.exec(
             select(PolicyPiiTypes).where(PolicyPiiTypes.id == policy.id)
         ).all()
         for link in current:
             session.delete(link)
+        session.flush()
         session.add_all(
             [
                 PolicyPiiTypes(id=policy.id, pii_type_id=typeId)
-                for typeId in payload.pii_type_ids
+                for typeId in piiTypeIds
             ]
         )
     session.add(policy)
     writeAuditLog(user, "policy.updated", "policy", policy.id, session)
     session.commit()
     session.refresh(policy)
-    return policy
+    typeIds = session.exec(
+        select(PolicyPiiTypes.pii_type_id).where(PolicyPiiTypes.id == policy.id)
+    ).all()
+    return {**policy.model_dump(), "pii_type_ids": typeIds}
 
 def deletePolicyController(
     policy_id: UUID,
@@ -132,6 +140,11 @@ def deletePolicyController(
         select(ScanJobs.id).where(ScanJobs.policy_id == policy.id).limit(1)
     ).first():
         raise HTTPException(409, "Policy is used by a scan job")
+    for link in session.exec(
+        select(PolicyPiiTypes).where(PolicyPiiTypes.id == policy.id)
+    ).all():
+        session.delete(link)
+    session.flush()
     session.delete(policy)
     writeAuditLog(user, "policy.deleted", "policy", policy.id, session)
     session.commit()

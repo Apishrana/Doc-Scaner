@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -42,6 +42,29 @@ export const ScanModal: React.FC<ScanModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const cancelledRef = useRef(false);
 
+  useEffect(() => {
+    if (!visible) {
+      cancelledRef.current = true;
+      setSelectedFile(null);
+      setScanning(false);
+      setJob(null);
+      setError(null);
+    } else {
+      cancelledRef.current = false;
+    }
+  }, [visible]);
+
+  const inferMimeType = (name: string, rawMime?: string | null): string => {
+    const normalized = (rawMime || '').split(';')[0].trim().toLowerCase();
+    if (normalized === 'image/jpg') return 'image/jpeg';
+    if (normalized && normalized !== 'application/octet-stream') return normalized;
+    const lowerName = name.toLowerCase();
+    if (lowerName.endsWith('.pdf')) return 'application/pdf';
+    if (lowerName.endsWith('.png')) return 'image/png';
+    if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg';
+    return 'application/octet-stream';
+  };
+
   const pickFile = async () => {
     setError(null);
     const result = await DocumentPicker.getDocumentAsync({
@@ -53,7 +76,7 @@ export const ScanModal: React.FC<ScanModalProps> = ({
       setSelectedFile({
         uri: asset.uri,
         name: asset.name,
-        mimeType: asset.mimeType || 'application/octet-stream',
+        mimeType: inferMimeType(asset.name, asset.mimeType),
       });
     }
   };

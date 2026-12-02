@@ -60,22 +60,60 @@ def createRedactionController(
     session.refresh(redactionJob)
     return {"redaction": redaction, "job": redactionJob}
 
+def _serializeRedaction(
+    redaction: Redactions,
+    doc: Documents | None,
+    redactionJob: ScanJobs | None,
+) -> dict:
+    payload = redaction.model_dump()
+    if doc is not None:
+        safeName = re.sub(r"[^A-Za-z0-9._-]", "_", doc.filename or "document")
+        payload["output_file_name"] = f"sanitized-{safeName}"
+        payload["mime_type"] = doc.mime_type
+    if redactionJob is not None:
+        payload["redacted_count"] = redactionJob.pii_count
+    return payload
+
+
 def listRedactionsController(
     job_id: UUID,
     user: User = Depends(getCurrentUser),
     session: Session = Depends(getSession),
 ):
-    _ownedJob(job_id, user, session)
-    return session.exec(
-        select(Redactions).where(Redactions.scan_job_id == job_id)
+    job = _ownedJob(job_id, user, session)
+    doc = session.get(Documents, job.document_id)
+    redactions = session.exec(
+        select(Redactions)
+        .where(Redactions.scan_job_id == job_id)
+        .order_by(Redactions.created_at.desc())
     ).all()
+    if not redactions:
+        return []
+    redactionIds = [item.id for item in redactions]
+    redactionJobs = {
+        rj.redaction_id: rj
+        for rj in session.exec(
+            select(ScanJobs).where(ScanJobs.redaction_id.in_(redactionIds))
+        ).all()
+        if rj.redaction_id is not None
+    }
+    return [
+        _serializeRedaction(item, doc, redactionJobs.get(item.id))
+        for item in redactions
+    ]
 
 def getRedactionController(
     redaction_id: UUID,
     user: User = Depends(getCurrentUser),
     session: Session = Depends(getSession),
 ):
-    return _ownedRedaction(redaction_id, user, session)
+    item = _ownedRedaction(redaction_id, user, session)
+    sourceJob = session.get(ScanJobs, item.scan_job_id)
+    doc = session.get(Documents, sourceJob.document_id) if sourceJob else None
+    redactionJob = session.exec(
+        select(ScanJobs).where(ScanJobs.redaction_id == item.id)
+    ).first()
+    return _serializeRedaction(item, doc, redactionJob)
 
 def previewRedactionController(
     redaction_id: UUID,

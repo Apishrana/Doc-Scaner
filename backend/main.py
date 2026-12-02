@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from middleware.auditMiddleware import AuditMiddleware
 from routes.authRouter import authRouter
 from routes.documentRouter import documentRouter
 from routes.originalDocumentRouter import originalDocumentRouter
@@ -19,6 +20,7 @@ from routes.healthRouter import healthRouter
 from uvicorn import run
 
 app = FastAPI(openapi_url="/openapi.json" if os.environ.get("DEBUG") == "True" else "")
+app.add_middleware(AuditMiddleware)
 corsOrigins = [
     origin.strip().rstrip("/")
     for origin in os.environ.get(

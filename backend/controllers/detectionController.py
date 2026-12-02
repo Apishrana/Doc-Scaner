@@ -36,6 +36,14 @@ from controllers.privacyScannerController import (
 )
 
 
+def _serializeDetection(detection: Detections, piiType: PiiTypes | None) -> dict:
+    payload = detection.model_dump()
+    if piiType is not None:
+        payload["pii_type_code"] = piiType.code
+        payload["pii_type_name"] = piiType.name
+    return payload
+
+
 def listDetectionsController(
     job_id: UUID,
     limit: int = Query(default=100, ge=1, le=500),
@@ -44,12 +52,14 @@ def listDetectionsController(
     session: Session = Depends(getSession),
 ):
     _ownedJob(job_id, user, session)
-    return session.exec(
-        select(Detections)
+    rows = session.exec(
+        select(Detections, PiiTypes)
+        .join(PiiTypes, Detections.pii_type_id == PiiTypes.id, isouter=True)
         .where(Detections.scan_job_id == job_id)
         .offset(offset)
         .limit(limit)
     ).all()
+    return [_serializeDetection(detection, piiType) for detection, piiType in rows]
 
 def bulkUpdateDetectionsController(
     job_id: UUID,
@@ -79,14 +89,15 @@ def getDetectionController(
     session: Session = Depends(getSession),
 ):
     _ownedJob(job_id, user, session)
-    item = session.exec(
-        select(Detections).where(
-            Detections.id == detection_id, Detections.scan_job_id == job_id
-        )
+    row = session.exec(
+        select(Detections, PiiTypes)
+        .join(PiiTypes, Detections.pii_type_id == PiiTypes.id, isouter=True)
+        .where(Detections.id == detection_id, Detections.scan_job_id == job_id)
     ).first()
-    if not item:
+    if not row:
         raise HTTPException(404, "Detection not found")
-    return item
+    detection, piiType = row
+    return _serializeDetection(detection, piiType)
 
 def updateDetectionController(
     job_id: UUID,
@@ -95,11 +106,19 @@ def updateDetectionController(
     user: User = Depends(getCurrentUser),
     session: Session = Depends(getSession),
 ):
-    item = getDetectionController(job_id, detection_id, user, session)
+    _ownedJob(job_id, user, session)
+    item = session.exec(
+        select(Detections).where(
+            Detections.id == detection_id, Detections.scan_job_id == job_id
+        )
+    ).first()
+    if not item:
+        raise HTTPException(404, "Detection not found")
     item.action = payload.action
     session.add(item)
     job = _ownedJob(job_id, user, session)
     writeAuditLog(user, "detection.reviewed", "document", job.document_id, session)
     session.commit()
     session.refresh(item)
-    return item
+    piiType = session.get(PiiTypes, item.pii_type_id)
+    return _serializeDetection(item, piiType)

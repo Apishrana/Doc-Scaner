@@ -5,15 +5,17 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from controllers.auditLogWriter import writeAuditLog
 from jose import JWTError, jwt
-from models.auth import LoginModal, SignupModal, TokenData
+from models.auth import LoginModal, SignupModal, TokenData, UserPublic
 from models.user import User
 from passlib.context import CryptContext
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 from utils.db import getSession
 
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = os.getenv("ALGORITHM")
-TOKEN_EXPIRATION_TIME_MINUTS = int(os.getenv("TOKEN_EXPIRATION_TIME_MINUTS"))
+SECRET_KEY = os.getenv("SECRET_KEY") or ""
+ALGORITHM = os.getenv("ALGORITHM") or "HS256"
+TOKEN_EXPIRATION_TIME_MINUTS = int(os.getenv("TOKEN_EXPIRATION_TIME_MINUTS") or "525600")
 
 pwdContext = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
@@ -37,7 +39,10 @@ def getUser(userId, session: Session):
 
 def getUserFromEmail(email, session: Session):
     try:
-        return session.exec(select(User).where(User.email == email)).first()
+        normalized = (email or "").strip().lower()
+        return session.exec(
+            select(User).where(func.lower(User.email) == normalized)
+        ).first()
     except Exception as e:  # noqa: BLE001
         print(e)
         return None
@@ -121,14 +126,26 @@ def loginController(userInput: LoginModal, session, ip: str | None = None):
 
 
 def signupController(userInput: SignupModal, session, ip: str | None = None):
+    if getUserFromEmail(userInput.Email, session) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        )
     user = User(
         user_name=userInput.Name,
         email=userInput.Email,
         password_hash=hashPass(userInput.Password),
     )
     session.add(user)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        ) from exc
     writeAuditLog(user, "auth.signup_succeeded", "user", user.id, session, ip)
     session.commit()
     session.refresh(user)
-    return user
+    return UserPublic.model_validate(user)

@@ -36,6 +36,8 @@ class DocumentProcessor:
         actualMimeType = self.detectFormat(filePath)
         allowed = {"application/pdf", "image/png", "image/jpeg"}
         declared = (declaredMimeType or "").split(";", 1)[0].strip().lower()
+        if declared == "image/jpg":
+            declared = "image/jpeg"
         if actualMimeType not in allowed or declared not in allowed or declared != actualMimeType:
             raise PermanentWorkerError("Document MIME type does not match its content", "validate")
         if actualMimeType == "application/pdf":

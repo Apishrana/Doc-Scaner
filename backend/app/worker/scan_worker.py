@@ -4,11 +4,13 @@ import os
 import signal
 import threading
 import logging
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 # Must be set before importing modules that load the shared database utility.
 os.environ["SCAN_WORKER_PROCESS"] = "1"
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 load_dotenv()
 
 from app.worker.config import WorkerSettings  # noqa: E402
