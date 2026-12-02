@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import shutil
 from typing import Any
 
@@ -25,9 +26,21 @@ class OcrService:
                 "Tesseract executable is not installed or on PATH", "ocr.configure"
             )
         pytesseract.pytesseract.tesseract_cmd = self.executable
+        sourceWidth, sourceHeight = image.size
+        rotation = 0
+        try:
+            orientation = pytesseract.image_to_osd(image, config="--psm 0")
+            rotationMatch = re.search(r"^Rotate:\s*(0|90|180|270)\s*$", orientation, re.MULTILINE)
+            if rotationMatch:
+                rotation = int(rotationMatch.group(1))
+        except TesseractError:
+            # OSD data is optional on some installations; continue with the original image.
+            pass
+
+        ocrImage = image.rotate(-rotation, expand=True) if rotation else image
         try:
             output: dict[str, Any] = pytesseract.image_to_data(
-                image.convert("RGB"),
+                ocrImage.convert("RGB"),
                 lang=self.language,
                 config="--psm 6",
                 output_type=pytesseract.Output.DICT,
@@ -52,6 +65,27 @@ class OcrService:
             top = float(output["top"][index])
             right = left + float(output["width"][index])
             bottom = top + float(output["height"][index])
+            if rotation == 90:
+                left, top, right, bottom = (
+                    top,
+                    sourceHeight - right,
+                    bottom,
+                    sourceHeight - left,
+                )
+            elif rotation == 180:
+                left, top, right, bottom = (
+                    sourceWidth - right,
+                    sourceHeight - bottom,
+                    sourceWidth - left,
+                    sourceHeight - top,
+                )
+            elif rotation == 270:
+                left, top, right, bottom = (
+                    sourceWidth - bottom,
+                    left,
+                    sourceWidth - top,
+                    right,
+                )
             spans.append(TextSpan(text, (left, top, right, bottom), confidence))
         return spans
 

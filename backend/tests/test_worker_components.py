@@ -59,6 +59,30 @@ def testConfidenceThresholdFiltersDetection():
     assert found == []
 
 
+def testAadhaarDetectionAcceptsChecksumMismatchWhenDocumentLabelsIt():
+    value = "234567890123"
+    text = f"Aadhaar number: {value}"
+    page = buildPageContent(1, 400, 100, [TextSpan(text, (10, 20, 300, 40))])
+
+    found = PiiDetector(WorkerSettings()).detectPages(
+        uuid4(), [page], [_piiType("AADHAAR")], 0.7
+    )
+
+    assert len(found) == 1
+    assert found[0].masked_value.endswith(value[-4:])
+
+
+def testAadhaarDetectionStillRejectsUnlabelledChecksumMismatch():
+    value = "234567890123"
+    page = buildPageContent(1, 400, 100, [TextSpan(value, (10, 20, 150, 40))])
+
+    found = PiiDetector(WorkerSettings()).detectPages(
+        uuid4(), [page], [_piiType("AADHAAR")], 0.7
+    )
+
+    assert found == []
+
+
 def testUnknownConfiguredPiiTypeFailsClearly():
     page = buildPageContent(1, 300, 100, [TextSpan("some text", (10, 20, 100, 40))])
     with pytest.raises(PermanentWorkerError, match="No detector is configured"):

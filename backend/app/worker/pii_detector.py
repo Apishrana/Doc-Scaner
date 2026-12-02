@@ -188,7 +188,15 @@ class PiiDetector:
                 or _hasContext(pageText, start, end, ("phone", "mobile", "tel", "contact"))
             )
         if code == "AADHAAR":
-            return len(digits) == 12 and _isVerhoeffValid(digits)
+            hasAadhaarContext = _hasContext(
+                pageText,
+                0,
+                len(pageText),
+                ("aadhaar", "aadhar", "uidai", "आधार"),
+            )
+            return len(digits) == 12 and (
+                _isVerhoeffValid(digits) or hasAadhaarContext
+            )
         if code == "PAN":
             return value[3].upper() in "CPHFATBLJG"
         if code == "PASSPORT":
