@@ -63,8 +63,14 @@ def _digits(value: str) -> str:
     return "".join(character for character in value if character.isdigit())
 
 
-def _hasContext(text: str, start: int, end: int, words: tuple[str, ...]) -> bool:
-    context = text[max(0, start - 40) : min(len(text), end + 40)].casefold()
+def _hasContext(
+    text: str,
+    start: int,
+    end: int,
+    words: tuple[str, ...],
+    radius: int = 40,
+) -> bool:
+    context = text[max(0, start - radius) : min(len(text), end + radius)].casefold()
     return any(word in context for word in words)
 
 
@@ -239,6 +245,19 @@ class PiiDetector:
         if not value or not regions:
             return
         recognitionConfidence = sum(region.confidence for region in regions) / len(regions)
+        if (
+            piiType.code.upper() == "PAN"
+            and _hasContext(
+                page.text,
+                start,
+                end,
+                ("pan", "permanent account number"),
+                radius=100,
+            )
+        ):
+            # PAN-shaped text next to its explicit document label is strong evidence;
+            # Tesseract often under-reports confidence on photographed, glossy cards.
+            recognitionConfidence = max(recognitionConfidence, 0.75)
         confidence = min(max(baseConfidence * recognitionConfidence, 0.0), 1.0)
         if confidence < minConfidence:
             return
